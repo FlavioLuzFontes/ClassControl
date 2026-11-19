@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Tela de Registro Pedagógico, Plano de Aula e Habilidades da BNCC. -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<ScrollPane fitToWidth="true" style="-fx-background-color: #F8FAFC;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="classcontrol.controller.ConteudoAulaController">
+   <content>
+      <VBox prefWidth="950.0" spacing="12.0" style="-fx-background-color: #F8FAFC;">
+         <padding>
+            <Insets bottom="20.0" left="25.0" right="25.0" top="15.0" />
+         </padding>
+         <children>
+            <!-- Cabeçalho -->
+            <VBox spacing="2.0">
+               <children>
+                  <Label text="Registro do Conteúdo da Aula" textFill="#1E293B">
+                     <font>
+                        <Font name="System Bold" size="20.0" />
+                     </font>
+                  </Label>
+                  <Label text="Início / Escola / Conteúdo_da_Aula" textFill="#0F766E">
+                     <font>
+                        <Font size="11.0" />
+                     </font>
+                  </Label>
+               </children>
+            </VBox>
+
+            <!-- Painel Principal de Registro -->
+            <VBox spacing="12.0" style="-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+               <children>
+                  <!-- Linha 1: Turma, Ciclo, Data da Aula -->
+                  <HBox spacing="15.0">
+                     <children>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Nome da Turma/Ano *" textFill="#334155" />
+                              <ComboBox fx:id="cbTurma" maxWidth="Infinity" promptText="Selecione a Turma" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="250.0" spacing="3.0">
+                           <children>
+                              <Label text="Ciclo" textFill="#334155" />
+                              <TextField fx:id="txtCiclo" editable="false" promptText="Automático" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="220.0" spacing="3.0">
+                           <children>
+                              <Label text="Data da Aula *" textFill="#334155" />
+                              <DatePicker fx:id="dpDataAula" maxWidth="Infinity" promptText="DD/MM/AAAA" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <!-- Linha 2: Disciplina, Professor, Seletor de Aulas -->
+                  <HBox alignment="BOTTOM_LEFT" spacing="15.0">
+                     <children>
+                        <VBox prefWidth="240.0" spacing="3.0">
+                           <children>
+                              <Label text="Disciplina / Área *" textFill="#334155" />
+                              <ComboBox fx:id="cbDisciplina" maxWidth="Infinity" promptText="Selecione a Disciplina" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Professor" textFill="#334155" />
+                              <TextField fx:id="txtProfessor" editable="false" text="Flávio Luz Fontes" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label text="Aula" textFill="#334155" />
+                              <HBox spacing="6.0">
+                                 <children>
+                                    <ToggleButton fx:id="btnAula1" selected="true" style="-fx-cursor: hand;" text="👍 1ª" />
+                                    <ToggleButton fx:id="btnAula2" selected="true" style="-fx-cursor: hand;" text="👍 2ª" />
+                                    <ToggleButton fx:id="btnAula3" selected="true" style="-fx-cursor: hand;" text="👍 3ª" />
+                                    <ToggleButton fx:id="btnAula4" selected="true" style="-fx-cursor: hand;" text="👍 4ª" />
+                                    <ToggleButton fx:id="btnAula5" style="-fx-cursor: hand;" text="👎 5ª" />
+                                 </children>
+                              </HBox>
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <!-- Linha 3: Objetivo da BNCC -->
+                  <VBox spacing="6.0">
+                     <children>
+                        <HBox alignment="BOTTOM_LEFT" spacing="10.0">
+                           <children>
+                              <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label text="Objetivo da BNCC *" textFill="#334155" />
+                                    <TextField fx:id="txtCodigoBNCC" promptText="Informe o código ou palavra-chave da BNCC (Ex: EI03EF01)" />
+                                 </children>
+                              </VBox>
+                              <Button onAction="#handleBtnInserirObjetivo" style="-fx-background-color: #0F766E; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Inserir Objetivo" />
+                           </children>
+                        </HBox>
+                        <TextArea fx:id="txtAreaObjetivosBNCC" prefRowCount="3" promptText="Objetivos e habilidades da BNCC inseridos..." wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <!-- Linha 4: Recursos Utilizados -->
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Recursos Utilizados *" textFill="#334155" />
+                        <TextArea fx:id="txtRecursos" prefRowCount="2" promptText="Ex: Livro didático, folhas sulfite, lápis de cor, projetor..." wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <!-- Linha 5: Conteúdos / Conhecimentos Trabalhados -->
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Conteúdos / Conhecimentos trabalhados *" textFill="#334155" />
+                        <TextArea fx:id="txtConteudos" prefRowCount="3" promptText="Ex: Calendário: data; Brincadeiras coletivas; Contação de história..." wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <!-- Linha 6: Observações da Rotina -->
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Observações da rotina" textFill="#334155" />
+                        <TextArea fx:id="txtObservacoes" prefRowCount="2" promptText="Anotações gerais sobre a dinâmica da aula, ocorrências ou adaptações..." wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <!-- Barra de Ações: Novo, Cancelar, Salvar -->
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
+                     <children>
+                        <Label text="* Campos obrigatórios" textFill="#DC2626">
+                           <font>
+                              <Font size="10.0" />
+                           </font>
+                        </Label>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#handleBtnNovo" style="-fx-background-color: #0E7490; -fx-text-fill: white; -fx-cursor: hand;" text="Novo" />
+                        <Button onAction="#handleBtnCancelar" style="-fx-background-color: #0F766E; -fx-text-fill: white; -fx-cursor: hand;" text="Cancelar" />
+                        <Button onAction="#handleBtnSalvar" style="-fx-background-color: #115E59; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Salvar" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="5.0" />
+                     </VBox.margin>
+                  </HBox>
+
+                  <!-- Banner Visual de Confirmação (Estilo Figma) -->
+                  <HBox fx:id="boxMensagemSucesso" alignment="CENTER_LEFT" spacing="8.0" style="-fx-background-color: #ECFDF5; -fx-border-color: #10B981; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8 12 8 12;" visible="false">
+                     <children>
+                        <Label fx:id="lblMensagemSucesso" text="Registro de Aula realizado com sucesso!" textFill="#047857">
+                           <font>
+                              <Font name="System Bold" size="12.0" />
+                           </font>
+                        </Label>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+         </children>
+      </VBox>
+   </content>
+</ScrollPane>

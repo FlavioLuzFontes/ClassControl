@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Formulário de Lançamento e Avaliação de Notas dos alunos por turma. -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<ScrollPane fitToWidth="true" style="-fx-background-color: #F8FAFC;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="classcontrol.controller.NotaController">
+   <content>
+      <VBox prefWidth="950.0" spacing="12.0" style="-fx-background-color: #F8FAFC;">
+         <padding>
+            <Insets bottom="20.0" left="25.0" right="25.0" top="15.0" />
+         </padding>
+         <children>
+            <!-- Cabeçalho -->
+            <VBox spacing="2.0">
+               <children>
+                  <Label text="Lançamento de Notas" textFill="#1E293B">
+                     <font>
+                        <Font name="System Bold" size="20.0" />
+                     </font>
+                  </Label>
+                  <Label text="Início / Escola / Lançamento_de_Notas" textFill="#0F766E">
+                     <font>
+                        <Font size="11.0" />
+                     </font>
+                  </Label>
+               </children>
+            </VBox>
+
+            <!-- Painel de Contexto da Avaliação -->
+            <VBox spacing="10.0" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+               <children>
+                  <!-- Linha 1: Ano Letivo, Turma, Ciclo, Data da Avaliação -->
+                  <HBox spacing="15.0">
+                     <children>
+                        <VBox prefWidth="120.0" spacing="3.0">
+                           <children>
+                              <Label text="Ano Letivo" textFill="#334155" />
+                              <TextField fx:id="txtAnoLetivo" editable="false" text="2026" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Nome da Turma/Ano *" textFill="#334155" />
+                              <ComboBox fx:id="cbTurma" maxWidth="Infinity" promptText="Selecione a Turma" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="220.0" spacing="3.0">
+                           <children>
+                              <Label text="Ciclo" textFill="#334155" />
+                              <TextField fx:id="txtCiclo" editable="false" promptText="Automático" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="200.0" spacing="3.0">
+                           <children>
+                              <Label text="Data da Avaliação *" textFill="#334155" />
+                              <DatePicker fx:id="dpDataAvaliacao" maxWidth="Infinity" promptText="DD/MM/AAAA" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <!-- Linha 2: Tipo da Avaliação e Descrição -->
+                  <HBox spacing="15.0">
+                     <children>
+                        <VBox prefWidth="240.0" spacing="3.0">
+                           <children>
+                              <Label text="Tipo da Avaliação *" textFill="#334155" />
+                              <ComboBox fx:id="cbTipoAvaliacao" maxWidth="Infinity" promptText="Selecione o Tipo" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Descrição" textFill="#334155" />
+                              <TextField fx:id="txtDescricao" promptText="Ex: Prova de matemática sobre sistema decimal" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+
+            <!-- Painel da Tabela de Lançamento de Notas -->
+            <VBox spacing="8.0" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+               <children>
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
+                     <children>
+                        <Label text="Alunos Avaliados" textFill="#0F766E">
+                           <font>
+                              <Font name="System Bold" size="14.0" />
+                           </font>
+                        </Label>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label fx:id="lblMediaTurma" text="Média da Avaliação: --" textFill="#64748B">
+                           <font>
+                              <Font name="System Bold" size="12.0" />
+                           </font>
+                        </Label>
+                     </children>
+                  </HBox>
+
+                  <!-- Tabela -->
+                  <TableView fx:id="tabelaNotas" prefHeight="330.0">
+                    <columns>
+                      <TableColumn fx:id="colOrdem" prefWidth="60.0" text="Ordem" />
+                      <TableColumn fx:id="colMatricula" prefWidth="130.0" text="Matrícula" />
+                      <TableColumn fx:id="colNomeAluno" prefWidth="270.0" text="Nome do Aluno" />
+                      <TableColumn fx:id="colNota" prefWidth="130.0" text="Nota (0 a 10)" />
+                      <TableColumn fx:id="colObservacoes" prefWidth="310.0" text="Observações" />
+                    </columns>
+                  </TableView>
+
+                  <!-- Barra de Ações: Novo, Pesquisar, Cancelar, Salvar -->
+                  <HBox alignment="CENTER_RIGHT" spacing="10.0">
+                     <children>
+                        <Button onAction="#handleBtnNovo" style="-fx-background-color: #0E7490; -fx-text-fill: white; -fx-cursor: hand;" text="Novo" />
+                        <Button onAction="#handleBtnPesquisar" style="-fx-background-color: #0F766E; -fx-text-fill: white; -fx-cursor: hand;" text="Pesquisar" />
+                        <Button onAction="#handleBtnCancelar" style="-fx-background-color: #64748B; -fx-text-fill: white; -fx-cursor: hand;" text="Cancelar" />
+                        <Button onAction="#handleBtnSalvar" style="-fx-background-color: #115E59; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Salvar" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </HBox>
+
+                  <!-- Banner Visual de Confirmação -->
+                  <HBox fx:id="boxMensagemSucesso" alignment="CENTER_LEFT" spacing="8.0" style="-fx-background-color: #ECFDF5; -fx-border-color: #10B981; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8 12 8 12;" visible="false">
+                     <children>
+                        <Label fx:id="lblMensagemSucesso" text="Lançamento de Notas realizado com sucesso!" textFill="#047857">
+                           <font>
+                              <Font name="System Bold" size="12.0" />
+                           </font>
+                        </Label>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+         </children>
+      </VBox>
+   </content>
+</ScrollPane>

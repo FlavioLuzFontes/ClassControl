@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Painel consolidado de Indicadores, Gráficos de Evolução e Relatórios Gerais. -->
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<AnchorPane prefHeight="700.0" prefWidth="950.0" style="-fx-background-color: #F4F6F8;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="classcontrol.controller.RelatoriosController">
+   <children>
+      <VBox spacing="16.0" AnchorPane.bottomAnchor="20.0" AnchorPane.leftAnchor="25.0" AnchorPane.rightAnchor="25.0" AnchorPane.topAnchor="20.0">
+         <children>
+            <!-- Cabeçalho -->
+            <VBox spacing="3.0">
+               <children>
+                  <Label text="Relatórios" textFill="#2c3e50">
+                     <font>
+                        <Font name="System Bold" size="24.0" />
+                     </font>
+                  </Label>
+                  <Label text="Início / Escola / Relatórios / Visão Geral" textFill="#16a085">
+                     <font>
+                        <Font size="12.0" />
+                     </font>
+                  </Label>
+               </children>
+            </VBox>
+
+            <!-- Abas Superiores -->
+            <HBox spacing="12.0">
+               <children>
+                  <Button fx:id="btnAbaResultados" style="-fx-background-color: #0E4B56; -fx-text-fill: white; -fx-background-radius: 6; -fx-font-weight: bold; -fx-padding: 8 16;" text="📊 Resultados" />
+                  <Button fx:id="btnAbaBoletim" onAction="#handleAbaBoletim" style="-fx-background-color: #1A7A8A; -fx-text-fill: white; -fx-background-radius: 6; -fx-font-weight: bold; -fx-padding: 8 16;" text="📋 Boletim" />
+                  <Button fx:id="btnAbaDiario" onAction="#handleAbaDiario" style="-fx-background-color: #1A7A8A; -fx-text-fill: white; -fx-background-radius: 6; -fx-font-weight: bold; -fx-padding: 8 16;" text="📓 Diário de Classe" />
+               </children>
+            </HBox>
+
+            <!-- Filtros -->
+            <HBox alignment="CENTER_LEFT" spacing="15.0" style="-fx-background-color: white; -fx-padding: 12; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 5, 0, 0, 1);">
+               <children>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Ano Letivo" textFill="#7f8c8d"><font><Font size="11.0" /></font></Label>
+                        <ComboBox fx:id="cbAnoLetivo" prefWidth="120.0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Período" textFill="#7f8c8d"><font><Font size="11.0" /></font></Label>
+                        <ComboBox fx:id="cbPeriodo" prefWidth="150.0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Turma" textFill="#7f8c8d"><font><Font size="11.0" /></font></Label>
+                        <ComboBox fx:id="cbTurma" prefWidth="180.0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label text="Professor" textFill="#7f8c8d"><font><Font size="11.0" /></font></Label>
+                        <ComboBox fx:id="cbProfessor" prefWidth="180.0" />
+                     </children>
+                  </VBox>
+                  <Pane HBox.hgrow="ALWAYS" />
+                  <Button onAction="#handleBtnPesquisar" style="-fx-background-color: #0E4B56; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20; -fx-background-radius: 6;" text="🔍 Pesquisar" />
+               </children>
+            </HBox>
+
+            <!-- Cards e Gráfico -->
+            <HBox spacing="15.0" VBox.vgrow="ALWAYS">
+               <children>
+                  <!-- Cards 2x2 -->
+                  <VBox prefWidth="380.0" spacing="12.0">
+                     <children>
+                        <HBox spacing="12.0">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" prefHeight="90.0" prefWidth="184.0" spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 12; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.04), 4, 0, 0, 1);">
+                                 <children>
+                                    <Label alignment="CENTER" prefHeight="42.0" prefWidth="42.0" style="-fx-background-color: #E6F4F6; -fx-background-radius: 21;" text="🧑‍🏫" textFill="#0e4b56">
+                                       <font><Font size="18.0" /></font>
+                                    </Label>
+                                    <VBox alignment="CENTER_LEFT" spacing="2.0">
+                                       <children>
+                                          <Label fx:id="lblTotalProfessores" text="01" textFill="#2c3e50">
+                                             <font><Font name="System Bold" size="22.0" /></font>
+                                          </Label>
+                                          <Label text="Professores&#10;da turma" textFill="#7f8c8d">
+                                             <font><Font size="11.0" /></font>
+                                          </Label>
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" prefHeight="90.0" prefWidth="184.0" spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 12; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.04), 4, 0, 0, 1);">
+                                 <children>
+                                    <Label alignment="CENTER" prefHeight="42.0" prefWidth="42.0" style="-fx-background-color: #E6F4F6; -fx-background-radius: 21;" text="📖" textFill="#0e4b56">
+                                       <font><Font size="18.0" /></font>
+                                    </Label>
+                                    <VBox alignment="CENTER_LEFT" spacing="2.0">
+                                       <children>
+                                          <Label fx:id="lblAlunosAvaliados" text="00" textFill="#2c3e50">
+                                             <font><Font name="System Bold" size="22.0" /></font>
+                                          </Label>
+                                          <Label text="Alunos&#10;avaliados" textFill="#7f8c8d">
+                                             <font><Font size="11.0" /></font>
+                                          </Label>
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </HBox>
+                        <HBox spacing="12.0">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" prefHeight="90.0" prefWidth="184.0" spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 12; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.04), 4, 0, 0, 1);">
+                                 <children>
+                                    <Label alignment="CENTER" prefHeight="42.0" prefWidth="42.0" style="-fx-background-color: #E6F4F6; -fx-background-radius: 21;" text="📊" textFill="#0e4b56">
+                                       <font><Font size="18.0" /></font>
+                                    </Label>
+                                    <VBox alignment="CENTER_LEFT" spacing="2.0">
+                                       <children>
+                                          <Label fx:id="lblMediaGeral" text="0,0" textFill="#2c3e50">
+                                             <font><Font name="System Bold" size="22.0" /></font>
+                                          </Label>
+                                          <Label text="Média geral&#10;da Turma" textFill="#7f8c8d">
+                                             <font><Font size="11.0" /></font>
+                                          </Label>
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" prefHeight="90.0" prefWidth="184.0" spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 12; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.04), 4, 0, 0, 1);">
+                                 <children>
+                                    <Label alignment="CENTER" prefHeight="42.0" prefWidth="42.0" style="-fx-background-color: #E6F4F6; -fx-background-radius: 21;" text="👥" textFill="#0e4b56">
+                                       <font><Font size="18.0" /></font>
+                                    </Label>
+                                    <VBox alignment="CENTER_LEFT" spacing="2.0">
+                                       <children>
+                                          <Label fx:id="lblFrequenciaGeral" text="100%" textFill="#2c3e50">
+                                             <font><Font name="System Bold" size="22.0" /></font>
+                                          </Label>
+                                          <Label text="Frequência&#10;da turma" textFill="#7f8c8d">
+                                             <font><Font size="11.0" /></font>
+                                          </Label>
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <!-- Container onde o Gráfico é injetado pelo Java com segurança -->
+                  <VBox style="-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 15; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.05), 5, 0, 0, 1);" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label text="Evolução da Média Geral da Escola / Turma" textFill="#2c3e50">
+                           <font>
+                              <Font name="System Bold" size="14.0" />
+                           </font>
+                        </Label>
+                        <VBox fx:id="containerGrafico" alignment="CENTER" VBox.vgrow="ALWAYS" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+
+            <!-- Ações Finais -->
+            <HBox spacing="12.0">
+               <children>
+                  <Button onAction="#handleBtnGerarPdf" style="-fx-background-color: #0E4B56; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="📄 Gerar PDF" />
+                  <Button onAction="#handleBtnImprimir" style="-fx-background-color: #1A7A8A; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="🖨 Imprimir" />
+               </children>
+            </HBox>
+         </children>
+      </VBox>
+   </children>
+</AnchorPane>

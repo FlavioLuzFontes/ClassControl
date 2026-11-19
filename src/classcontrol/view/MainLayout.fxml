@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Layout principal da aplicação contendo a barra superior e o menu lateral de navegação. -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<BorderPane fx:id="mainPane" prefHeight="700.0" prefWidth="1050.0" 
+            stylesheets="@style.css" 
+            xmlns="http://javafx.com/javafx/17" 
+            xmlns:fx="http://javafx.com/fxml/1" 
+            fx:controller="classcontrol.controller.MainLayoutController">
+   <top>
+      <HBox alignment="CENTER_LEFT" prefHeight="55.0" spacing="10.0" styleClass="top-header" BorderPane.alignment="CENTER">
+         <padding>
+            <Insets bottom="10.0" left="20.0" right="20.0" top="10.0" />
+         </padding>
+         <children>
+            <Label text="ClassControl" textFill="#225946">
+               <font>
+                  <Font name="System Bold" size="18.0" />
+               </font>
+            </Label>
+            <Region HBox.hgrow="ALWAYS" />
+            <Label fx:id="lblUsuarioLogado" text="Flávio Luz Fontes (Professor)" textFill="#4A5568">
+               <font>
+                  <Font size="13.0" />
+               </font>
+            </Label>
+         </children>
+      </HBox>
+   </top>
+   <left>
+      <VBox prefWidth="220.0" spacing="8.0" styleClass="sidebar" BorderPane.alignment="CENTER">
+         <padding>
+            <Insets bottom="15.0" left="12.0" right="12.0" top="20.0" />
+         </padding>
+         <children>
+            <Button maxWidth="Infinity" onAction="#handleBtnTurmas" styleClass="menu-button" text=" Cadastro Turmas" />
+            <Button maxWidth="Infinity" onAction="#handleBtnAlunos" styleClass="menu-button" text=" Alunos" />
+            <Button maxWidth="Infinity" onAction="#handleBtnConteudo" styleClass="menu-button" text=" Conteúdos da Aula" />
+            <Button maxWidth="Infinity" onAction="#handleBtnFrequencia" styleClass="menu-button" text=" Frequência" />
+            <Button maxWidth="Infinity" onAction="#handleBtnNotas" styleClass="menu-button" text=" Notas" />
+            <Button maxWidth="Infinity" onAction="#handleBtnRelatorios" styleClass="menu-button" text=" Relatórios" />
+            <Region VBox.vgrow="ALWAYS" />
+            <Button maxWidth="Infinity" onAction="#handleBtnSair" styleClass="menu-button" text=" Sair" />
+         </children>
+      </VBox>
+   </left>
+   <center>
+      <VBox fx:id="centerContainer" alignment="CENTER" styleClass="content-area" BorderPane.alignment="CENTER">
+         <children>
+            <Label text="Bem-vindo ao ClassControl" textFill="#718096">
+               <font>
+                  <Font size="16.0" />
+               </font>
+            </Label>
+         </children>
+      </VBox>
+   </center>
+</BorderPane>

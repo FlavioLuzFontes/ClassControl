@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Tela de Chamada e Controle de Frequência Escolar diária por turma. -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<ScrollPane fitToWidth="true" style="-fx-background-color: #F8FAFC;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="classcontrol.controller.FrequenciaController">
+   <content>
+      <VBox prefWidth="950.0" spacing="12.0" style="-fx-background-color: #F8FAFC;">
+         <padding>
+            <Insets bottom="20.0" left="25.0" right="25.0" top="15.0" />
+         </padding>
+         <children>
+            <!-- Cabeçalho -->
+            <VBox spacing="2.0">
+               <children>
+                  <Label text="Registro da Frequência" textFill="#1E293B">
+                     <font>
+                        <Font name="System Bold" size="20.0" />
+                     </font>
+                  </Label>
+                  <Label text="Início / Escola / Registro_da_Frequencia" textFill="#0F766E">
+                     <font>
+                        <Font size="11.0" />
+                     </font>
+                  </Label>
+               </children>
+            </VBox>
+
+            <!-- Painel de Contexto da Aula -->
+            <VBox spacing="10.0" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+               <children>
+                  <!-- Linha 1: Ano Letivo, Turma, Ciclo, Data da Aula -->
+                  <HBox spacing="15.0">
+                     <children>
+                        <VBox prefWidth="120.0" spacing="3.0">
+                           <children>
+                              <Label text="Ano Letivo" textFill="#334155" />
+                              <TextField fx:id="txtAnoLetivo" editable="false" text="2026" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Nome da Turma/Ano *" textFill="#334155" />
+                              <ComboBox fx:id="cbTurma" maxWidth="Infinity" promptText="Selecione a Turma" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="220.0" spacing="3.0">
+                           <children>
+                              <Label text="Ciclo" textFill="#334155" />
+                              <TextField fx:id="txtCiclo" editable="false" promptText="Automático" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox prefWidth="200.0" spacing="3.0">
+                           <children>
+                              <Label text="Data da Aula *" textFill="#334155" />
+                              <DatePicker fx:id="dpDataAula" maxWidth="Infinity" promptText="DD/MM/AAAA" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <!-- Linha 2: Disciplina, Professor, Aulas -->
+                  <HBox alignment="BOTTOM_LEFT" spacing="15.0">
+                     <children>
+                        <VBox prefWidth="240.0" spacing="3.0">
+                           <children>
+                              <Label text="Disciplina / Área *" textFill="#334155" />
+                              <ComboBox fx:id="cbDisciplina" maxWidth="Infinity" promptText="Selecione a Disciplina" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label text="Professor" textFill="#334155" />
+                              <TextField fx:id="txtProfessor" editable="false" text="Flávio Luz Fontes" style="-fx-background-color: #F1F5F9;" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label text="Aula" textFill="#334155" />
+                              <HBox spacing="6.0">
+                                 <children>
+                                    <ToggleButton fx:id="btnAula1" selected="true" style="-fx-cursor: hand;" text="👍 1ª" />
+                                    <ToggleButton fx:id="btnAula2" selected="true" style="-fx-cursor: hand;" text="👍 2ª" />
+                                    <ToggleButton fx:id="btnAula3" selected="true" style="-fx-cursor: hand;" text="👍 3ª" />
+                                    <ToggleButton fx:id="btnAula4" selected="true" style="-fx-cursor: hand;" text="👍 4ª" />
+                                    <ToggleButton fx:id="btnAula5" selected="true" style="-fx-cursor: hand;" text="👍 5ª" />
+                                 </children>
+                              </HBox>
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+
+            <!-- Painel da Lista de Chamada -->
+            <VBox spacing="8.0" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+               <children>
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
+                     <children>
+                        <Label text="Lista de Chamada" textFill="#0F766E">
+                           <font>
+                              <Font name="System Bold" size="14.0" />
+                           </font>
+                        </Label>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#handleMarcarTodosPresentes" style="-fx-background-color: #E2E8F0; -fx-text-fill: #1E293B; -fx-cursor: hand; -fx-font-size: 11;" text="Marcar Todos Presentes" />
+                        <Label fx:id="lblResumoPresenca" text="Presentes: 0 | Ausentes: 0" textFill="#64748B">
+                           <font>
+                              <Font name="System Bold" size="12.0" />
+                           </font>
+                        </Label>
+                     </children>
+                  </HBox>
+
+                  <!-- Tabela de Alunos e Presença -->
+                  <TableView fx:id="tabelaChamada" prefHeight="330.0">
+                    <columns>
+                      <TableColumn fx:id="colOrdem" prefWidth="70.0" text="Ordem" />
+                      <TableColumn fx:id="colNomeAluno" prefWidth="300.0" text="Nome do Aluno" />
+                      <TableColumn fx:id="colFrequencia" prefWidth="120.0" text="Frequência" />
+                      <TableColumn fx:id="colJustificativa" prefWidth="420.0" text="Justificativa / Observações" />
+                    </columns>
+                  </TableView>
+
+                  <!-- Barra de Ações: Novo, Pesquisar, Cancelar, Salvar -->
+                  <HBox alignment="CENTER_RIGHT" spacing="10.0">
+                     <children>
+                        <Button onAction="#handleBtnNovo" style="-fx-background-color: #0E7490; -fx-text-fill: white; -fx-cursor: hand;" text="Novo" />
+                        <Button onAction="#handleBtnPesquisar" style="-fx-background-color: #0F766E; -fx-text-fill: white; -fx-cursor: hand;" text="Pesquisar" />
+                        <Button onAction="#handleBtnCancelar" style="-fx-background-color: #64748B; -fx-text-fill: white; -fx-cursor: hand;" text="Cancelar" />
+                        <Button onAction="#handleBtnSalvar" style="-fx-background-color: #115E59; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Salvar" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </HBox>
+
+                  <!-- Banner Visual de Confirmação -->
+                  <HBox fx:id="boxMensagemSucesso" alignment="CENTER_LEFT" spacing="8.0" style="-fx-background-color: #ECFDF5; -fx-border-color: #10B981; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8 12 8 12;" visible="false">
+                     <children>
+                        <Label fx:id="lblMensagemSucesso" text="Registro de Frequência realizado com sucesso!" textFill="#047857">
+                           <font>
+                              <Font name="System Bold" size="12.0" />
+                           </font>
+                        </Label>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+         </children>
+      </VBox>
+   </content>
+</ScrollPane>
