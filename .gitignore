@@ -1,0 +1,9 @@
+# Pastas geradas automaticamente pelo Apache NetBeans
+/build/
+/dist/
+/nbproject/private/
+
+# Arquivos compilados e temporários do Java
+*.class
+*.jar
+*.log
