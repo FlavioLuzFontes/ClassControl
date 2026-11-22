@@ -1,13 +1,13 @@
 /**
  * Modelo de dados dos operadores do sistema.
- * Armazena credenciais de acesso (login, senha com hash), dados cadastrais do profissional e seu perfil de acesso.
+ * Armazena credenciais de acesso (login e senha), dados cadastrais do profissional, perfil de acesso e escola vinculada.
  */
 
 package classcontrol.model;
 
 public class Usuario {
-// ATRIBUTOS
 
+    // ATRIBUTOS
     private int idUsuario;
     private String nome;
     private String cpf;
@@ -16,12 +16,13 @@ public class Usuario {
     private String telefone;
     private boolean ativo;
     private TipoUsuario tipoUsuario;
+    private Escola escola;
 
-// CONSTRUTOR VAZIO
+    // CONSTRUTOR VAZIO
     public Usuario() {
     }
 
-// CONSTRUTOR COMPLETO
+    // CONSTRUTOR COMPATÍVEL (SEM ESCOLA EXPLÍCITA)
     public Usuario(int idUsuario, String nome, String cpf, String email, String senha, String telefone, boolean ativo, TipoUsuario tipoUsuario) {
         this.idUsuario = idUsuario;
         this.nome = nome;
@@ -33,7 +34,20 @@ public class Usuario {
         this.tipoUsuario = tipoUsuario;
     }
 
-// GETTER AND SETTERS
+    // CONSTRUTOR COMPLETO
+    public Usuario(int idUsuario, String nome, String cpf, String email, String senha, String telefone, boolean ativo, TipoUsuario tipoUsuario, Escola escola) {
+        this.idUsuario = idUsuario;
+        this.nome = nome;
+        this.cpf = cpf;
+        this.email = email;
+        this.senha = senha;
+        this.telefone = telefone;
+        this.ativo = ativo;
+        this.tipoUsuario = tipoUsuario;
+        this.escola = escola;
+    }
+
+    // GETTERS AND SETTERS
     public int getIdUsuario() {
         return idUsuario;
     }
@@ -98,10 +112,17 @@ public class Usuario {
         this.tipoUsuario = tipoUsuario;
     }
 
-// TO STRING
-    @Override
-    public String toString() {
-        return "Usuario{" + "idUsuario=" + idUsuario + ", nome=" + nome + ", cpf=" + cpf + ", email=" + email + ", telefone=" + telefone + ", ativo=" + ativo + ", tipoUsuario=" + tipoUsuario + '}';
+    public Escola getEscola() {
+        return escola;
     }
 
+    public void setEscola(Escola escola) {
+        this.escola = escola;
+    }
+
+    // TO STRING (EXIBE O NOME DO USUÁRIO NOS COMBOBOXES)
+    @Override
+    public String toString() {
+        return nome != null ? nome : "";
+    }
 }

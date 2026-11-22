@@ -1,30 +1,27 @@
 /**
- * Modelo/Enum de perfis e permissões do sistema.
- * Define o nível de acesso e atribuições do usuário na aplicação (ex.: Administrador, Coordenador, Professor, Secretaria).
+ * Modelo de perfis e permissões do sistema.
+ * Define o nível de acesso e atribuições do usuário na aplicação (ex.: Diretor, Coordenador Pedagógico, Professor).
  */
 
 package classcontrol.model;
 
-
 public class TipoUsuario {
-//ATRIBUTOS
- private int idTipoUsuario;
+
+    // ATRIBUTOS
+    private int idTipoUsuario;
     private String descricao;
 
     // CONSTRUTOR VAZIO
-
     public TipoUsuario() {
     }
 
-// CONSTRUTOR COMPLETO
-
+    // CONSTRUTOR COMPLETO
     public TipoUsuario(int idTipoUsuario, String descricao) {
         this.idTipoUsuario = idTipoUsuario;
         this.descricao = descricao;
     }
 
-// GETTER AND SETTERS
-
+    // GETTERS AND SETTERS
     public int getIdTipoUsuario() {
         return idTipoUsuario;
     }
@@ -40,15 +37,10 @@ public class TipoUsuario {
     public void setDescricao(String descricao) {
         this.descricao = descricao;
     }
-    
-    
-// TO STRING
 
+    // TO STRING (EXIBE A DESCRIÇÃO DO CARGO NOS COMBOBOXES)
     @Override
     public String toString() {
-        return "TipoUsuario{" + "idTipoUsuario=" + idTipoUsuario + ", descricao=" + descricao + '}';
+        return descricao != null ? descricao : "";
     }
-    
-    
-    
-}    
+}

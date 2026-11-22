@@ -1,41 +1,51 @@
 /**
  * Modelo de dados da instituição de ensino.
- * Armazena informações cadastrais como nome da escola, código INEP/MEC, endereço e dados de contato institucional.
+ * Armazena informações cadastrais como nome da escola, razão social, código INEP/MEC, endereço e dados de contato institucional.
  */
 
 package classcontrol.model;
 
-
 public class Escola {
-//ATRIBUTOS
+
+    // ATRIBUTOS
     private int idEscola;
     private String nome;
+    private String razaoSocial;
     private String cnpj;
     private String endereco;
     private String telefone;
     private String email;
     private String inep;
-  
-    
-// CONSTRUTOR VAZIO - PERMITE CRIAÇÃO DO OBJETO E PREENCHIMENTO POSTERIOR
 
+    // CONSTRUTOR VAZIO - PERMITE CRIAÇÃO DO OBJETO E PREENCHIMENTO POSTERIOR
     public Escola() {
     }
-    
-// CONSTRUTOR COMPLETO
 
+    // CONSTRUTOR COMPATÍVEL (SEM RAZÃO SOCIAL EXPLÍCITA)
     public Escola(int idEscola, String nome, String cnpj, String endereco, String telefone, String email, String inep) {
         this.idEscola = idEscola;
         this.nome = nome;
+        this.razaoSocial = nome;
         this.cnpj = cnpj;
         this.endereco = endereco;
         this.telefone = telefone;
         this.email = email;
         this.inep = inep;
     }
-    
-// GET AND SETTERS
 
+    // CONSTRUTOR COMPLETO
+    public Escola(int idEscola, String nome, String razaoSocial, String cnpj, String endereco, String telefone, String email, String inep) {
+        this.idEscola = idEscola;
+        this.nome = nome;
+        this.razaoSocial = razaoSocial;
+        this.cnpj = cnpj;
+        this.endereco = endereco;
+        this.telefone = telefone;
+        this.email = email;
+        this.inep = inep;
+    }
+
+    // GETTERS AND SETTERS
     public int getIdEscola() {
         return idEscola;
     }
@@ -50,6 +60,17 @@ public class Escola {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public String getRazaoSocial() {
+        if (razaoSocial != null && !razaoSocial.trim().isEmpty()) {
+            return razaoSocial;
+        }
+        return nome;
+    }
+
+    public void setRazaoSocial(String razaoSocial) {
+        this.razaoSocial = razaoSocial;
     }
 
     public String getCnpj() {
@@ -91,16 +112,10 @@ public class Escola {
     public void setInep(String inep) {
         this.inep = inep;
     }
-    
-    
-//TO STRING
 
+    // TO STRING (EXIBE O NOME DA ESCOLA NOS COMBOBOXES)
     @Override
     public String toString() {
-        return "Escola{" + "idEscola=" + idEscola + ", nome=" + nome + ", cnpj=" + cnpj + ", endereco=" + endereco + ", telefone=" + telefone + ", email=" + email + ", inep=" + inep + '}';
+        return nome != null ? nome : "";
     }
-    
 }
-
-
-
