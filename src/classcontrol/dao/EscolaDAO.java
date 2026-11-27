@@ -1,7 +1,8 @@
 /*
- * Objeto de acesso a Dados (DAO) para a entidade Escola. 
-* Gerencia as operações de consulta, inserção, atualização e exclusão na tabela 'escola' do MySQL
+ * Objeto de Acesso a Dados (DAO) para a entidade Escola.
+ * Gerencia as operações de consulta, inserção, atualização e exclusão na tabela 'escola' do MySQL.
  */
+
 package classcontrol.dao;
 
 import classcontrol.model.Escola;
@@ -14,18 +15,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class EscolaDAO {
-    //Listar todas as escolas cadastradas
-    public List<Escola> listarTodas(){
+
+    // LISTAR TODAS AS ESCOLAS CADASTRADAS
+    public List<Escola> listarTodas() {
         List<Escola> lista = new ArrayList<>();
-        String sql = "SELECT idEscola, nomeFantasia, razaoSocial, cnpj, endereco, telefone, email, inep"
-                + "FROM escola ODER BY nomeFantasia ASC";
-        
-        try (Connection conn = ConexaoBanco. getConexao ();
-                PreparedStatement stmt = conn.prepareStatement(sql);
-                ResultSet rs = stmt.executeQuery()) {
-            
+        String sql = "SELECT idEscola, nomeFantasia, razaoSocial, cnpj, endereco, telefone, email, inep "
+                   + "FROM escola ORDER BY nomeFantasia ASC";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
             while (rs.next()) {
-                    Escola escola = new Escola(
+                Escola escola = new Escola(
                     rs.getInt("idEscola"),
                     rs.getString("nomeFantasia"),
                     rs.getString("razaoSocial"),
@@ -35,22 +37,22 @@ public class EscolaDAO {
                     rs.getString("email"),
                     rs.getString("inep")
                 );
-                    lista.add(escola);
+                lista.add(escola);
             }
         } catch (SQLException ex) {
             System.err.println("Erro ao listar escolas: " + ex.getMessage());
         }
         return lista;
     }
-    
-    //Inserir nova escola no banco de dados
-    public boolean inserir (Escola escola) {
-        String sql = "INSERT INTO escola (nomeFantasia, razaoSocial, cnpj, endereco, telefone, email, inep)"
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
-        
-        try (Connection conn = ConexaoBanco. getConexao();
-                PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            
+
+    // INSERIR NOVA ESCOLA NO BANCO DE DADOS
+    public boolean inserir(Escola escola) {
+        String sql = "INSERT INTO escola (nomeFantasia, razaoSocial, cnpj, endereco, telefone, email, inep) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
             stmt.setString(1, escola.getNome());
             stmt.setString(2, escola.getRazaoSocial());
             stmt.setString(3, escola.getCnpj());
@@ -58,30 +60,29 @@ public class EscolaDAO {
             stmt.setString(5, escola.getTelefone());
             stmt.setString(6, escola.getEmail());
             stmt.setString(7, escola.getInep());
-            
+
             stmt.executeUpdate();
-            
+
             try (ResultSet rs = stmt.getGeneratedKeys()) {
-                if (rs.next()){
+                if (rs.next()) {
                     escola.setIdEscola(rs.getInt(1));
                 }
             }
             return true;
-            
         } catch (SQLException ex) {
             System.err.println("Erro ao inserir escola: " + ex.getMessage());
             return false;
         }
     }
-    
-    //Atualizar dados de umaescola existente
-    public boolean atualizar (Escola escola) {
+
+    // ATUALIZAR DADOS DE UMA ESCOLA EXISTENTE
+    public boolean atualizar(Escola escola) {
         String sql = "UPDATE escola SET nomeFantasia = ?, razaoSocial = ?, cnpj = ?, "
-                + "endereco = ?, telefone = ?, email = ?, inep = ? WHERE idEscola = ?";
-        
-        try (Connection conn = ConexaoBanco. getConexao();
-                PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
+                   + "endereco = ?, telefone = ?, email = ?, inep = ? WHERE idEscola = ?";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
             stmt.setString(1, escola.getNome());
             stmt.setString(2, escola.getRazaoSocial());
             stmt.setString(3, escola.getCnpj());
@@ -90,22 +91,22 @@ public class EscolaDAO {
             stmt.setString(6, escola.getEmail());
             stmt.setString(7, escola.getInep());
             stmt.setInt(8, escola.getIdEscola());
-            
+
             stmt.executeUpdate();
             return true;
-        } catch(SQLException ex) {
-            System.err.println("Erro ao atualizar esocla: " + ex.getMessage());
+        } catch (SQLException ex) {
+            System.err.println("Erro ao atualizar escola: " + ex.getMessage());
             return false;
         }
     }
-    
-    //Excluir uma escola pelo ID
+
+    // EXCLUIR UMA ESCOLA PELO ID
     public boolean excluir(int idEscola) {
-        String sql = "DELETE FORM escolaWHERE idEscola = ?";
-        
+        String sql = "DELETE FROM escola WHERE idEscola = ?";
+
         try (Connection conn = ConexaoBanco.getConexao();
-                PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
             stmt.setInt(1, idEscola);
             stmt.executeUpdate();
             return true;
