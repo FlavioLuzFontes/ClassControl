@@ -43,6 +43,7 @@
          </padding>
          <children>
             <Button maxWidth="Infinity" onAction="#handleBtnEscola" styleClass="menu-button" text=" Escola" />
+            <Button maxWidth="Infinity" onAction="#handleBtnUsuarios" styleClass="menu-button" text=" Usuários" />
             <Button maxWidth="Infinity" onAction="#handleBtnTurmas" styleClass="menu-button" text=" Cadastro Turmas" />
             <Button maxWidth="Infinity" onAction="#handleBtnAlunos" styleClass="menu-button" text=" Alunos" />
             <Button maxWidth="Infinity" onAction="#handleBtnConteudo" styleClass="menu-button" text=" Conteúdos da Aula" />

@@ -40,7 +40,7 @@ public class TipoUsuarioDAO {
     
     //Inserir novo perfil/cargo
     public boolean inserir(TipoUsuario tipo) {
-        String sql = "INSERTI INTO tipoUsuraio (funcao) VALUES (?)";
+        String sql = "INSERT INTO tipoUsuraio (funcao) VALUES (?)";
         
         try (Connection conn = ConexaoBanco.getConexao();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {

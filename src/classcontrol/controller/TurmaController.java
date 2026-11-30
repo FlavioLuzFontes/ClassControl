@@ -5,7 +5,9 @@
 package classcontrol.controller;
 
 import classcontrol.dao.TurmaDAO;
+import classcontrol.dao.UsuarioDAO;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.io.File;
 import java.net.URL;
 import java.util.Optional;
@@ -52,6 +54,7 @@ public class TurmaController implements Initializable {
     private final ObservableList<String> docentesDestaTurma = FXCollections.observableArrayList();
     private final ObservableList<Turma> listaTurmas = FXCollections.observableArrayList();
     private final TurmaDAO turmaDAO = new TurmaDAO();
+    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private Turma turmaSelecionada;
 
     @Override
@@ -60,8 +63,6 @@ public class TurmaController implements Initializable {
         cbPeriodo.getItems().addAll("Matutino", "Vespertino", "Noturno", "Integral");
         cbAnoLetivo.getItems().addAll("2026", "2025", "2024");
         cbSituacao.getItems().addAll("Ativo", "Inativo");
-
-        cbProfessor.getItems().addAll("Flávio Luz Fontes", "Maria de Fátima Luz Fontes", "Carlos Eduardo Santos", "Juliana Mendes Rocha");
         cbDisciplina.getItems().addAll("Polivalente", "Matemática", "Língua Portuguesa", "Ciências", "História", "Geografia", "Arte", "Educação Física", "Inglês");
 
         cbAnoLetivo.setValue("2026");
@@ -79,6 +80,7 @@ public class TurmaController implements Initializable {
 
         tabelaTurmas.setItems(listaTurmas);
 
+        carregarProfessoresBanco();
         recarregarTabelaBanco();
 
         tabelaTurmas.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
@@ -100,6 +102,16 @@ public class TurmaController implements Initializable {
         });
     }
 
+    // Carrega dinamicamente os usuários ativos cadastrados no banco de dados
+    private void carregarProfessoresBanco() {
+        cbProfessor.getItems().clear();
+        for (Usuario u : usuarioDAO.listarTodos()) {
+            if (u.isAtivo()) {
+                cbProfessor.getItems().add(u.getNome());
+            }
+        }
+    }
+
     private void recarregarTabelaBanco() {
         listaTurmas.setAll(turmaDAO.listarTodas());
     }
@@ -112,13 +124,19 @@ public class TurmaController implements Initializable {
             exibirAlerta(Alert.AlertType.WARNING, "Seleção Obrigatória", "Selecione o Professor e a Disciplina.");
             return;
         }
-        String item = professor.trim() + " (" + disciplina.trim() + ")";
-        if (!docentesDestaTurma.contains(item)) {
-            docentesDestaTurma.add(item);
-            mostrarSucesso("Docente vinculado: " + item);
-        } else {
-            exibirAlerta(Alert.AlertType.INFORMATION, "Aviso", "Este professor já está vinculado a essa disciplina nesta turma.");
+
+        // Evita duplicar o mesmo professor na lista da turma
+        for (String existente : docentesDestaTurma) {
+            String nomeExistente = existente.split("\\(")[0].trim();
+            if (nomeExistente.equalsIgnoreCase(professor.trim())) {
+                exibirAlerta(Alert.AlertType.INFORMATION, "Aviso", "Este professor já está vinculado a esta turma.");
+                return;
+            }
         }
+
+        String item = professor.trim() + " (" + disciplina.trim() + ")";
+        docentesDestaTurma.add(item);
+        mostrarSucesso("Docente vinculado: " + item);
     }
 
     @FXML

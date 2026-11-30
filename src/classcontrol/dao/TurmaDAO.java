@@ -1,4 +1,4 @@
-/**
+/*
  * Objeto de Acesso a Dados (DAO) para a entidade Turma.
  * Gerencia operações na tabela 'turma' e na associativa 'usuario_has_turma'.
  */
@@ -43,6 +43,7 @@ public class TurmaDAO {
         return 1;
     }
 
+    // Busca o ID real do professor; retorna -1 se não encontrar (evita vincular o usuário 1 por engano)
     private int obterIdUsuarioPorNome(Connection conn, String nomeCompleto) {
         String sql = "SELECT idUsuario FROM usuario WHERE nome LIKE ? LIMIT 1";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -55,11 +56,11 @@ public class TurmaDAO {
         } catch (SQLException e) {
             System.err.println("Erro ao obter idUsuario: " + e.getMessage());
         }
-        return 1;
+        return -1;
     }
 
     /**
-     * Lista todas as turmas e busca os docentes vinculados em usuario_has_turma.
+     * Lista todas as turmas e busca os docentes e suas respectivas disciplinas em usuario_has_turma.
      */
     public List<Turma> listarTodas() {
         List<Turma> lista = new ArrayList<>();
@@ -68,7 +69,8 @@ public class TurmaDAO {
                         + "LEFT JOIN serie s ON t.idSerie = s.idSerie "
                         + "ORDER BY t.idTurma ASC";
 
-        String sqlProfs = "SELECT u.nome FROM usuario_has_turma ut "
+        String sqlProfs = "SELECT u.nome, COALESCE(ut.disciplina, 'Polivalente') AS disciplina "
+                        + "FROM usuario_has_turma ut "
                         + "JOIN usuario u ON ut.idUsuario = u.idUsuario "
                         + "WHERE ut.idTurma = ?";
 
@@ -90,7 +92,9 @@ public class TurmaDAO {
                     stmtProfs.setInt(1, id);
                     try (ResultSet rsProfs = stmtProfs.executeQuery()) {
                         while (rsProfs.next()) {
-                            profsDaTurma.add(rsProfs.getString("nome") + " (Polivalente)");
+                            String nomeProf = rsProfs.getString("nome");
+                            String disc = rsProfs.getString("disciplina");
+                            profsDaTurma.add(nomeProf + " (" + disc + ")");
                         }
                     }
                 }
@@ -163,17 +167,24 @@ public class TurmaDAO {
             return;
         }
 
-        String sqlInsert = "INSERT INTO usuario_has_turma (idUsuario, idTurma) VALUES (?, ?)";
+        String sqlInsert = "INSERT IGNORE INTO usuario_has_turma (idUsuario, idTurma, disciplina) VALUES (?, ?, ?)";
         String[] itens = profsConcatenados.split("; ");
 
         for (String item : itens) {
-            String nomeProf = item.split("\\(")[0].trim();
+            String[] partes = item.split("\\(");
+            String nomeProf = partes[0].trim();
+            String disciplina = (partes.length > 1) ? partes[1].replace(")", "").trim() : "Polivalente";
             int idUsuario = obterIdUsuarioPorNome(conn, nomeProf);
 
-            try (PreparedStatement stmtIns = conn.prepareStatement(sqlInsert)) {
-                stmtIns.setInt(1, idUsuario);
-                stmtIns.setInt(2, idTurma);
-                stmtIns.executeUpdate();
+            if (idUsuario > 0) {
+                try (PreparedStatement stmtIns = conn.prepareStatement(sqlInsert)) {
+                    stmtIns.setInt(1, idUsuario);
+                    stmtIns.setInt(2, idTurma);
+                    stmtIns.setString(3, disciplina);
+                    stmtIns.executeUpdate();
+                }
+            } else {
+                System.err.println("Aviso: Professor '" + nomeProf + "' não encontrado na tabela usuario.");
             }
         }
     }

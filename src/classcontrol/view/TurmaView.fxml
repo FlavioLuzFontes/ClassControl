@@ -119,7 +119,7 @@
                         <Button onAction="#handleBtnRemoverDocenteSelecionado" style="-fx-background-color: #F1F5F9; -fx-text-fill: #DC2626; -fx-font-size: 11; -fx-cursor: hand;" text="Remover Selecionado" />
                      </children>
                   </HBox>
-                  <ListView fx:id="listProfessoresTurma" prefHeight="65.0" />
+                  <ListView fx:id="listProfessoresTurma" minHeight="75.0" prefHeight="75.0" />
                </children>
             </VBox>
 

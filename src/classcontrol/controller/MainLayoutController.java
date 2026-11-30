@@ -82,6 +82,11 @@ public class MainLayoutController implements Initializable {
         carregarCentro("EscolaView");
     }
     @FXML
+    private void handleBtnUsuarios(ActionEvent event) {
+        System.out.println("Navegar para Usuários");
+        carregarCentro("UsuarioView");
+    }
+    @FXML
     private void handleBtnTurmas(ActionEvent event) {
         System.out.println("Navegar para Turmas");
         carregarCentro("TurmaView");

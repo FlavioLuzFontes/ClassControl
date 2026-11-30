@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- View FXML: Tela de Cadastro e Gerenciamento de Usuários e Perfis de Acesso. -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<VBox prefHeight="720.0" prefWidth="950.0" spacing="12.0" style="-fx-background-color: #F8FAFC;" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="classcontrol.controller.UsuarioController">
+   <padding>
+      <Insets bottom="15.0" left="25.0" right="25.0" top="15.0" />
+   </padding>
+   <children>
+      <!-- Cabeçalho -->
+      <VBox spacing="2.0">
+         <children>
+            <Label text="Gestão de Usuários e Perfis de Acesso" textFill="#1E293B">
+               <font>
+                  <Font name="System Bold" size="20.0" />
+               </font>
+            </Label>
+            <Label text="Início / Instituição / Usuarios_e_Perfis" textFill="#0F766E">
+               <font>
+                  <Font size="11.0" />
+               </font>
+            </Label>
+         </children>
+      </VBox>
+
+      <!-- Painel 1: Cadastro Rápido de Novo Perfil / Cargo (TipoUsuario) -->
+      <HBox alignment="BOTTOM_LEFT" spacing="12.0" style="-fx-background-color: white; -fx-padding: 12 15 12 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+         <children>
+            <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label text="Novo Perfil / Função Institucional (Ex: Professor, Coordenador, Diretor)" textFill="#0F766E">
+                     <font>
+                        <Font name="System Bold" size="12.0" />
+                     </font>
+                  </Label>
+                  <TextField fx:id="txtNovoPerfil" promptText="Digite o nome da nova função para adicionar ao sistema..." />
+               </children>
+            </VBox>
+            <Button onAction="#handleBtnAdicionarPerfil" style="-fx-background-color: #0F766E; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Adicionar Perfil" />
+         </children>
+      </HBox>
+
+      <!-- Painel 2: Formulário de Cadastro de Usuário -->
+      <VBox spacing="10.0" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #E2E8F0; -fx-border-radius: 8;">
+         <children>
+            <Label text="Dados do Operador / Docente" textFill="#0F766E">
+               <font>
+                  <Font name="System Bold" size="13.0" />
+               </font>
+            </Label>
+
+            <!-- Linha 1: Nome Completo e Escola Vinculada -->
+            <HBox spacing="15.0">
+               <children>
+                  <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label text="Nome Completo *" textFill="#334155" />
+                        <TextField fx:id="txtNomeUsuario" promptText="Ex: Maria de Fátima Luz Fontes" />
+                     </children>
+                  </VBox>
+                  <VBox prefWidth="320.0" spacing="3.0">
+                     <children>
+                        <Label text="Unidade Escolar *" textFill="#334155" />
+                        <ComboBox fx:id="cbEscola" maxWidth="Infinity" promptText="Selecione a Escola" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+
+            <!-- Linha 2: Login/E-mail, Senha, Perfil/Função e Situação -->
+            <HBox alignment="BOTTOM_LEFT" spacing="15.0">
+               <children>
+                  <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label text="Login / E-mail de Acesso *" textFill="#334155" />
+                        <TextField fx:id="txtLogin" promptText="Ex: maria.fatima@escola.com.br" />
+                     </children>
+                  </VBox>
+                  <VBox prefWidth="180.0" spacing="3.0">
+                     <children>
+                        <Label text="Senha *" textFill="#334155" />
+                        <PasswordField fx:id="txtSenha" promptText="••••••••" />
+                     </children>
+                  </VBox>
+                  <VBox prefWidth="210.0" spacing="3.0">
+                     <children>
+                        <Label text="Perfil / Função *" textFill="#334155" />
+                        <ComboBox fx:id="cbTipoUsuario" maxWidth="Infinity" promptText="Selecione o Perfil" />
+                     </children>
+                  </VBox>
+                  <VBox alignment="CENTER_LEFT" prefHeight="38.0" spacing="3.0">
+                     <children>
+                        <CheckBox fx:id="chkAtivo" selected="true" text="Usuário Ativo" textFill="#334155" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+
+            <!-- Barra de Ações -->
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+               <children>
+                  <Label text="* Campos obrigatórios" textFill="#DC2626">
+                     <font>
+                        <Font size="10.0" />
+                     </font>
+                  </Label>
+                  <Region HBox.hgrow="ALWAYS" />
+                  <Button onAction="#handleBtnLimpar" style="-fx-background-color: #CBD5E0; -fx-text-fill: #1E293B; -fx-cursor: hand;" text="Novo / Limpar" />
+                  <Button onAction="#handleBtnExcluir" style="-fx-background-color: #EF4444; -fx-text-fill: white; -fx-cursor: hand;" text="Excluir" />
+                  <Button onAction="#handleBtnSalvar" style="-fx-background-color: #115E59; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Salvar Usuário" />
+               </children>
+            </HBox>
+
+            <!-- Banner Visual de Confirmação -->
+            <HBox fx:id="boxMensagemSucesso" alignment="CENTER_LEFT" spacing="8.0" style="-fx-background-color: #ECFDF5; -fx-border-color: #10B981; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 6 12 6 12;" visible="false">
+               <children>
+                  <Label fx:id="lblMensagemSucesso" text="Usuário salvo com sucesso!" textFill="#047857">
+                     <font>
+                        <Font name="System Bold" size="12.0" />
+                     </font>
+                  </Label>
+               </children>
+            </HBox>
+         </children>
+      </VBox>
+
+      <!-- Tabela de Usuários Cadastrados -->
+      <TableView fx:id="tabelaUsuarios" VBox.vgrow="ALWAYS">
+         <columns>
+            <TableColumn fx:id="colId" prefWidth="55.0" text="ID" />
+            <TableColumn fx:id="colNome" prefWidth="250.0" text="Nome Completo" />
+            <TableColumn fx:id="colLogin" prefWidth="220.0" text="Login / E-mail" />
+            <TableColumn fx:id="colPerfil" prefWidth="150.0" text="Perfil / Função" />
+            <TableColumn fx:id="colEscola" prefWidth="150.0" text="Unidade Escolar" />
+            <TableColumn fx:id="colSituacao" prefWidth="80.0" text="Situação" />
+         </columns>
+      </TableView>
+   </children>
+</VBox>
