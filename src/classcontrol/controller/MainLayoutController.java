@@ -5,17 +5,21 @@
 
 package classcontrol.controller;
 
+import classcontrol.model.Usuario;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ResourceBundle;
-import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.Stage;
 
 public class MainLayoutController implements Initializable {
 
@@ -25,9 +29,59 @@ public class MainLayoutController implements Initializable {
     @FXML
     private Label lblUsuarioLogado;
     
+    @FXML
+    private Button btnEscola;
+    
+    @FXML
+    private Button btnUsuarios;
+    
+    @FXML
+    private Button btnTurmas;
+    
+    private Usuario usuarioLogado;
+    private Object contoladorAtual;
+    
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         // Inicialização de componentes, se necessário
+        // Inicialização padrão
+    }
+    
+    /**
+     * Recebe o usuário autenticado no login, atualiza o cabeçalho e ajusta permissões do menu.
+     */
+    
+    public void configurarUsuarioLogado(Usuario usuario) {
+        this.usuarioLogado = usuario;
+        if (usuario != null) {
+            String cargo = (usuario.getTipoUsuario() != null) ? usuario.getTipoUsuario().getDescricao() : "Operador";
+            String escola = (usuario.getEscola() != null && usuario.getEscola().getNome() != null)
+                    ? " | " + usuario.getEscola().getNome()
+                    : "";
+            lblUsuarioLogado.setText(usuario.getNome() + " (" + cargo + ")" + escola);
+            
+            // Controle de acesso: perfil docente visualiza apenas módulos pedagógicos
+            String cargoLower = cargo.toLowerCase();
+            boolean isGestao = cargoLower.contains("diretor")
+                    || cargoLower.contains("coordenador")
+                    || cargoLower.contains("admin")
+                    || cargoLower.contains("secretar")
+                    || cargoLower.contains("oficial")
+                    || cargoLower.contains("mantenedor");
+            
+            if (!isGestao) {
+                ocultarBotao(btnEscola);
+                ocultarBotao(btnUsuarios);
+                ocultarBotao(btnTurmas);
+            }
+        }
+    }
+    
+    private void ocultarBotao(Button btn) {
+        if (btn != null) {
+            btn.setVisible(false);
+            btn.setManaged(false);
+        }
     }
     
     /**
@@ -40,25 +94,18 @@ public class MainLayoutController implements Initializable {
     public void carregarCentro(String fxmlNome) {
         // 1. Trava para NOTAS
         if (controladorAtual instanceof NotaController) {
-            NotaController nc = (NotaController) controladorAtual;
-            if (!nc.podeSair()) {
-                return;
+            NotaController nc = (NotaController) controladorAtual; {
+            if (!((NotaController) controladorAtual).podeSair()) return;
             }
-        }
-
+            
         // 2. Trava para FREQUÊNCIA
-        if (controladorAtual instanceof FrequenciaController) {
-            FrequenciaController fc = (FrequenciaController) controladorAtual;
-            if (!fc.podeSair()) {
-                return;
+        if(controladorAtual instanceof FrequenciaController) {
+                if (!((FrequenciaController) controladorAtual). podeSair()) return;
             }
-        }
 
         // 3. Trava para CONTEÚDO DA AULA
-        if (controladorAtual instanceof ConteudoAulaController) {
-            ConteudoAulaController cc = (ConteudoAulaController) controladorAtual;
-            if (!cc.podeSair()) {
-                return;
+         if(controladorAtual instanceof ConteudoAulaController) {
+                if (!((ConteudoAulaController) controladorAtual). podeSair()) return;
             }
         }
 
@@ -124,7 +171,16 @@ public class MainLayoutController implements Initializable {
     
     @FXML
     private void handleBtnSair(ActionEvent event) {
-        Platform.exit();
-        System.exit(0);
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/classcontrol/view/LoginView.fxml"));
+            Parent root = loader.load();
+            Stage stageAtual = (Stage) mainPane.getScene().getWindow();
+            stageAtual.setTitle("ClassControl - Acesso ao Sistema");
+            stageAtual.setResizable(false);
+            stageAtual.setScene(new Scene(root));
+            stageAtual.centerOnScreen();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 }

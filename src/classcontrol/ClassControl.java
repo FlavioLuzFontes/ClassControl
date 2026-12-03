@@ -17,9 +17,9 @@ public class ClassControl {
     public static class JanelaPrincipal extends Application {
         @Override
         public void start(Stage primaryStage) throws Exception {
-            Parent root = FXMLLoader.load(getClass().getResource("/classcontrol/view/MainLayout.fxml"));
+            Parent root = FXMLLoader.load(getClass().getResource("/classcontrol/view/LoginView.fxml"));
             Scene scene = new Scene(root);
-            primaryStage.setTitle("ClassControl - Diário de Classe Digital");
+            primaryStage.setTitle("ClassControl - Acesso ao Sistema");
             primaryStage.setScene(scene);
             primaryStage.show();
         }
