@@ -1,0 +1,3 @@
+db.url=jdbc:mysql://localhost:3306/diario_digital?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo
+db.user=seu_usuario
+db.password=sua_senha

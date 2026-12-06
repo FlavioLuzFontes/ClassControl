@@ -9,6 +9,7 @@ import classcontrol.dao.EscolaDAO;
 import classcontrol.dao.TipoUsuarioDAO;
 import classcontrol.dao.UsuarioDAO;
 import classcontrol.model.Escola;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.TipoUsuario;
 import classcontrol.model.Usuario;
 import java.net.URL;
@@ -119,8 +120,18 @@ public class UsuarioController implements Initializable {
 
     // RECARREGA OS COMBOS DE ESCOLAS E PERFIS DO BANCO
     private void recarregarCombos() {
-        cbEscola.getItems().setAll(escolaDAO.listarTodas());
-        if (!cbEscola.getItems().isEmpty()) {
+        if (SessaoUsuario.isSuperAdmin()) {
+            cbEscola.getItems().setAll(escolaDAO.listarTodas());
+            cbEscola.setDisable(false);
+        } else {
+            Usuario logado = SessaoUsuario.getUsuarioLogado();
+            if (logado != null && logado.getEscola() != null) {
+                cbEscola.getItems().setAll(logado.getEscola());
+                cbEscola.setValue(logado.getEscola());
+                cbEscola.setDisable(true);
+            }
+        }
+        if (!cbEscola.getItems().isEmpty() && cbEscola.getValue() == null) {
             cbEscola.getSelectionModel().selectFirst();
         }
 
@@ -132,7 +143,11 @@ public class UsuarioController implements Initializable {
 
     // RECARREGA A TABELA DE USUÁRIOS DO BANCO
     private void recarregarTabela() {
-        listaUsuarios.setAll(usuarioDAO.listarTodos());
+        if (SessaoUsuario.isSuperAdmin()) {
+            listaUsuarios.setAll(usuarioDAO.listarTodos());
+        } else {
+            listaUsuarios.setAll(usuarioDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada()));
+        }
     }
 
     // AÇÃO PARA CADASTRAR UM NOVO PERFIL / CARGO

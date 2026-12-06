@@ -6,37 +6,28 @@
 
 package classcontrol.dao;
 
+import java.io. FileInputStream;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Properties;
 
 public class ConexaoBanco {
     
-    private static final String URL = "jdbc:mysql://localhost:3306/diario_digital?useTimezone=true&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"; //<- endereço do banco de dados
-    private static final String USUARIO = "root"; //<- local para colocar o nome de usuário do MySQL.
-    private static final String SENHA = "root1"; //<- local para colocar a senha de acesso ao MySQL. Substituir "root1" pela senha
-    
-    public static Connection getConexao() throws SQLException{
-        try{
-            Class.forName("com.mysql.cj.jdbc.Driver");
-            return DriverManager.getConnection(URL, USUARIO, SENHA);
-            
-        } catch (ClassNotFoundException e){
-            throw new SQLException("Driver MySQL não encontrado nas bibliotecas: " + e.getMessage());
+    public static Connection getConexao()throws SQLException{
+        Properties props = new Properties();
+        try(FileInputStream fis = new FileInputStream("config.properties")){
+            props.load(fis);
+        } catch (IOException e){
+            throw new SQLException("Arquivo config.properties não encontrado na raiz do sistema.", e);
         }
+        String url = props.getProperty("db.url");
+        String user = props.getProperty("db.user");
+        String password = props.getProperty("db.password");
+        
+        return DriverManager.getConnection(url, user, password);
            
     }
     
-    public static void fecharConexao(Connection conn){
-        if (conn != null){
-            try{
-                conn.close();
-                
-            } catch (SQLException e){
-                System.err.println("Erro ao fechar conexão: " + e.getMessage());
-                
-            }
-            
-        }
-    }
 }

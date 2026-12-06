@@ -4,6 +4,7 @@
  */
 package classcontrol.dao;
 
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -64,10 +65,13 @@ public class TurmaDAO {
      */
     public List<Turma> listarTodas() {
         List<Turma> lista = new ArrayList<>();
-        String sqlTurma = "SELECT t.idTurma, t.nomeTurma, s.serie AS ciclo, t.sala, t.horario "
-                        + "FROM turma t "
-                        + "LEFT JOIN serie s ON t.idSerie = s.idSerie "
-                        + "ORDER BY t.idTurma ASC";
+        String sqlTurma = SessaoUsuario.isSuperAdmin()
+                ? "SELECT t.idTurma. t.nomeTurma, s.serie AS ciclo, t.sala, t.horairo "
+                    + "FROM turma t LEFT JOIN seire s ON t.idSerie = s.idSerie ORDER BY t.idTurma ASC"
+                : "SELECT t.idTurma, t.nomeTurma, s.serie AS ciclo, t.sala, t.horario "
+                    + "FROM turma t LEFT JOIN serie s ON t.idSerie = s.idSerie "
+                    + "WHERE t.idEscola = ? ORDER BY t.idTurma ASC";
+                
 
         String sqlProfs = "SELECT u.nome, COALESCE(ut.disciplina, 'Polivalente') AS disciplina "
                         + "FROM usuario_has_turma ut "
@@ -113,7 +117,7 @@ public class TurmaDAO {
      * Insere uma turma ou atualiza caso o código já exista.
      */
     public boolean inserir(Turma turma) {
-        String sqlInsert = "INSERT INTO turma (idTurma, nomeTurma, idSerie, sala, horario) VALUES (?, ?, ?, ?, ?)";
+        String sqlInsert = "INSERT INTO turma (idTurma, nomeTurma, idSerie, sala, horario, idEscola) VALUES (?, ?, ?, ?, ?, ?)";
         String sqlUpdate = "UPDATE turma SET nomeTurma = ?, idSerie = ?, sala = ?, horario = ? WHERE idTurma = ?";
 
         try (Connection conn = ConexaoBanco.getConexao()) {
@@ -126,6 +130,7 @@ public class TurmaDAO {
                 stmt.setInt(3, idSerie);
                 stmt.setString(4, turma.getSala());
                 stmt.setString(5, turma.getHorario());
+                stmt.setInt(6, SessaoUsuario.getIdEscolaLogada());
                 stmt.executeUpdate();
             } catch (SQLException exDup) {
                 if (exDup.getMessage() != null && exDup.getMessage().contains("Duplicate entry")) {

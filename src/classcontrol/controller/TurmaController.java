@@ -6,6 +6,7 @@ package classcontrol.controller;
 
 import classcontrol.dao.TurmaDAO;
 import classcontrol.dao.UsuarioDAO;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
 import classcontrol.model.Usuario;
 import java.io.File;
@@ -105,7 +106,10 @@ public class TurmaController implements Initializable {
     // Carrega dinamicamente os usuários ativos cadastrados no banco de dados
     private void carregarProfessoresBanco() {
         cbProfessor.getItems().clear();
-        for (Usuario u : usuarioDAO.listarTodos()) {
+        var usuarios = SessaoUsuario.isSuperAdmin()
+                ? usuarioDAO.listarTodos()
+                : usuarioDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
+        for (Usuario u : usuarios) {
             if (u.isAtivo()) {
                 cbProfessor.getItems().add(u.getNome());
             }

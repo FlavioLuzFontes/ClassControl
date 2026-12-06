@@ -70,6 +70,50 @@ public class UsuarioDAO {
         }
         return lista;
     }
+    
+    //Listar usuário filtrados por Escola (Multi-Escola)
+    public List<Usuario> listarPorEscola(int idEscola){
+        List<Usuario> lista = new ArrayList<>();
+        String sql = "SELECT u.idUsuario, u.nome, u.login, u.senha, u.situacao, "
+                    + "t.idTipoUsuario, tfuncao, e.idEscola, e.nomeFantasia "
+                    + "FROM usuario u "
+                    + "JOIN tipoUsuario t ON u.idTipoUsuario = t.idTipoUsuario "
+                    + "LEFT JOIN escola e ON u.idEscola = e.idEscola "
+                    + "WHERE u.idEscola = ? "
+                    + "ORDER BY u.nome ASC";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+            
+            stmt.setInt(1, idEscola);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()){
+                    TipoUsuario tipo = new TipoUsuario(
+                        rs.getInt("idTipoUsuario"),
+                        rs.getString("funcao")
+                    );
+                    
+                    Escola escola = new Escola();
+                    escola.setIdEscola(rs.getInt("idEscola"));
+                    escola.setNome(rs.getString("nomeFantasia"));
+                    
+                    Usuario usuario = new Usuario();
+                    usuario.setIdUsuario(rs.getInt("idUsuario"));
+                    usuario.setNome(rs.getString("nome"));
+                    usuario.setEmail(rs.getString("Login"));
+                    usuario.setSenha(rs.getString("senha"));
+                    usuario.setAtivo(rs.getInt("situacao") ==1);
+                    usuario.setTipoUsuario(tipo);
+                    usuario.setEscola(escola);
+                    
+                    lista.add(usuario);
+                }
+            }
+        } catch (SQLException ex){
+            System.err.println("Erro ao listar usuários da escola: " + ex.getMessage());
+        }
+        return lista;
+    }
 
     // LISTAR APENAS PROFESSORES ATIVOS PARA PREENCHER O COMBO NA TELA DE TURMAS
     public List<Usuario> listarProfessoresAtivos() {
