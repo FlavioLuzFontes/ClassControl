@@ -521,6 +521,8 @@ UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+
+
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
 /*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
@@ -529,3 +531,73 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-11-04  6:21:36
+
+USE diario_digital;
+
+SELECT * FROM diario_digital.usuario;
+SELECT * FROM diario_digital.tipousuario;
+SELECT * FROM diario_digital.senha;
+
+USE diario_digital;
+
+-- 1. Cria o tipo de usuário Master / Mantenedor (se não existir)
+INSERT INTO tipousuario (idTipoUsuario, funcao)
+VALUES (6, 'Master');
+
+-- 2. Cria o seu super usuário vinculado à primeira escola (Escola Alfa, idEscola = 1)
+INSERT INTO usuario (nome, login, senha, idTipoUsuario, situacao, idEscola)
+VALUES ('Flávio Luz Fontes', 'master', '123', 6, 1, 1);
+
+-- Confere se ficou certinho
+SELECT * FROM tipousuario;
+SELECT * FROM usuario;
+
+
+USE diario_digital;
+
+-- 1. Adiciona a coluna idEscola na tabela turma
+ALTER TABLE turma
+ADD COLUMN idEscola INT NOT NULL DEFAULT 1;
+
+-- 2. Cria o vínculo (chave estrangeira) com a tabela escola
+ALTER TABLE turma
+ADD CONSTRAINT fk_turma_escola
+FOREIGN KEY (idEscola) REFERENCES escola(idEscola);
+
+-- 3. Confere como ficou a estrutura da tabela
+DESCRIBE turma;
+SELECT * FROM turma;
+
+USE diario_digital;
+
+-- Adiciona a coluna disciplina na tabela usuario_has_turma
+ALTER TABLE usuario_has_turma
+ADD COLUMN disciplina VARCHAR(60) DEFAULT 'Polivalente';
+
+-- Confere a estrutura atualizada
+DESCRIBE usuario_has_turma;
+SELECT * FROM usuario_has_turma;
+
+
+USE diario_digital;
+
+ALTER TABLE usuario_has_turma
+ADD COLUMN disciplina VARCHAR(100) DEFAULT 'Polivalente';
+
+USE diario_digital;
+
+-- 1. Garante espaço suficiente na coluna sala (evita Data truncation com "Ensino Fundamental II)
+ALTER TABLE turma MODIFY COLUMN sala varchar(60);
+
+-- 2. Garante a coluna disciplina na tabela de vínculo professor x turma
+-- ALTER TABLE usuario_has_turma ADD COLUMN disciplina VARCHAR(100) default "Polivalente";
+
+-- 3. Garante a tabela periodoLetivo caso ainda não exista
+create table IF not exists periodoLetivo (
+	idPeriodoLetivo int auto_increment primary key,
+    descricao varchar(50) not null
+    );
+insert ignore into periodoLetivo (idPeriodoLetivo, descricao) values (1, '2026 - Anual');
+
+describe periodoLetivo;
+select * from periodoLetivo;

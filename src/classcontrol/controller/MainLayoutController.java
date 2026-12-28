@@ -1,8 +1,3 @@
-/**
- * Controlador do layout principal (menu lateral e barra de topo).
- * Gerencia a navegação entre as telas do sistema realizando, sessão multi-escola e controle de acesso por perfil. 
- */
-
 package classcontrol.controller;
 
 import classcontrol.model.SessaoUsuario;
@@ -24,163 +19,165 @@ import javafx.stage.Stage;
 
 public class MainLayoutController implements Initializable {
 
-    @FXML
-    private BorderPane mainPane;
-    
-    @FXML
-    private Label lblUsuarioLogado;
-    
-    @FXML
-    private Button btnEscola;
-    
-    @FXML
-    private Button btnUsuarios;
-    
-    @FXML
-    private Button btnTurmas;
-    
+    @FXML private BorderPane mainPane;
+    @FXML private Label lblUsuarioLogado;
+    @FXML private Button btnEscola;
+    @FXML private Button btnUsuarios;
+    @FXML private Button btnTurmas;
+    @FXML private Button btnAlunos;
+    @FXML private Button btnConteudo;
+    @FXML private Button btnFrequencia;
+    @FXML private Button btnNotas;
+    @FXML private Button btnRelatorios;
+
     private Object controladorAtual;
-    
+
     @Override
     public void initialize(URL url, ResourceBundle rb) {
-        // Inicialização de componentes, se necessário
-        // Inicialização padrão
     }
-    
-    /**
-     * Recebe o usuário autenticado no login, registra na SessaoUsuario, atualiza o cabeçalho e ajusta permissões do menu.
-     */
-    
+
     public void configurarUsuarioLogado(Usuario usuario) {
         SessaoUsuario.setUsuarioLogado(usuario);
-        
+
         if (usuario != null) {
             String cargo = (usuario.getTipoUsuario() != null) ? usuario.getTipoUsuario().getDescricao() : "Operador";
-            String escola = (usuario.getEscola() != null && usuario.getEscola().getNome() != null)
-                    ? " | " + usuario.getEscola().getNome()
-                    : "";
-            lblUsuarioLogado.setText(usuario.getNome() + " (" + cargo + ")" + escola);
-            
-            // Controle de acesso: perfil docente visualiza apenas módulos pedagógicos
-            String cargoLower = cargo.toLowerCase();
+            String nomeExibicao = usuario.getNome().replace("(Master)", "").trim();
             boolean isSuperAdmin = SessaoUsuario.isSuperAdmin();
-            boolean isGestaoLocal = isSuperAdmin
-                    || cargoLower.contains("diretor")
-                    || cargoLower.contains("coordenador")
-                    || cargoLower.contains("admin")
+
+            if (isSuperAdmin) {
+                lblUsuarioLogado.setText(nomeExibicao + " (Mantenedor)");
+            } else {
+                String escola = (usuario.getEscola() != null && usuario.getEscola().getNome() != null)
+                        ? " | " + usuario.getEscola().getNome()
+                        : "";
+                lblUsuarioLogado.setText(nomeExibicao + " (" + cargo + ")" + escola);
+            }
+
+            String cargoLower = cargo.toLowerCase();
+            boolean isDiretor = cargoLower.contains("diretor");
+            boolean isCoordenador = cargoLower.contains("coordenador");
+            boolean isOficialAdmin = cargoLower.contains("oficial")
                     || cargoLower.contains("secretar")
-                    || cargoLower.contains("oficial");
-            
-            // Apenas o Mantenedor/Master gerencia o cadstro globalde Escolas clientes
+                    || cargoLower.contains("admin");
+
+            // 1. Escolas: exclusivo do Mantenedor / SuperAdmin
             if (!isSuperAdmin) {
                 ocultarBotao(btnEscola);
             }
-            
-            //Apenas gestão (local ou master) gerencia Usuarios e Turmas
-            if (!isGestaoLocal){
+
+            // 2. Usuários: apenas SuperAdmin, Diretor e Oficial Administrativo
+            if (!isSuperAdmin && !isDiretor && !isOficialAdmin) {
                 ocultarBotao(btnUsuarios);
+            }
+
+            // 3. Turmas: oculto apenas para Professor (Coordenador visualiza em modo leitura)
+            if (!isSuperAdmin && !isDiretor && !isOficialAdmin && !isCoordenador) {
                 ocultarBotao(btnTurmas);
+            }
+
+            // 4. Oficial Administrativo: sem acesso a Conteúdos e Notas; Frequência vira Busca Ativa
+            if (isOficialAdmin && !isSuperAdmin && !isDiretor) {
+                ocultarBotao(btnConteudo);
+                ocultarBotao(btnNotas);
+                if (btnFrequencia != null) {
+                    btnFrequencia.setText(" Busca Ativa");
+                }
             }
         }
     }
-    
+
     private void ocultarBotao(Button btn) {
         if (btn != null) {
             btn.setVisible(false);
             btn.setManaged(false);
         }
     }
-    
-    /**
-     * Carrega dinamicamente qualquer view FXML no centro do BorderPane
-     */
-    // Variável que guarda qual tela está aberta no centro no momento
-    //Carrega ao centro e coloca as travas de saída sem salvamento
-    public void carregarCentro(String fxmlNome){
-        // 1. Trava paa NOTAS
-        if (controladorAtual instanceof NotaController){
-            if(!((NotaController) controladorAtual).podeSair()) {
-                return;
-            }
+
+    private boolean confirmarSaidaTelaAtual() {
+        if (controladorAtual instanceof NotaController) {
+            return ((NotaController) controladorAtual).podeSair();
         }
-        
-        //2. Trava para FRQUÊNCIA
-        if (controladorAtual instanceof FrequenciaController){
-            if(!((FrequenciaController) controladorAtual).podeSair()){
-                return;
-            }
+        if (controladorAtual instanceof FrequenciaController) {
+            return ((FrequenciaController) controladorAtual).podeSair();
         }
-        
-        //3. Trava para CONTEUDO DA AULA
-        if (controladorAtual instanceof ConteudoAulaController){
-            if(!((ConteudoAulaController) controladorAtual).podeSair()){
-                return;
-            }
+        if (controladorAtual instanceof ConteudoAulaController) {
+            return ((ConteudoAulaController) controladorAtual).podeSair();
         }
-        
-        try{
+        if (controladorAtual instanceof TurmaController) {
+            return ((TurmaController) controladorAtual).podeSair();
+        }
+        if (controladorAtual instanceof UsuarioController) {
+            return ((UsuarioController) controladorAtual).podeSair();
+        }
+        if (controladorAtual instanceof AlunoController) {
+            return ((AlunoController) controladorAtual).podeSair();
+        }
+        return true;
+    }
+
+    public void carregarCentro(String fxmlNome) {
+        if (!confirmarSaidaTelaAtual()) {
+            return;
+        }
+
+        try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/classcontrol/view/" + fxmlNome + ".fxml"));
             Node view = loader.load();
-        
+
             controladorAtual = loader.getController();
-            
             mainPane.setCenter(view);
-        } catch (IOException e){
-            System.err.println("Erro ao carregar a tella: " + fxmlNome);
+        } catch (IOException e) {
+            System.err.println("Erro ao carregar a tela: " + fxmlNome);
             e.printStackTrace();
         }
     }
-    
+
     @FXML
     private void handleBtnEscola(ActionEvent event) {
-        System.out.println("Navegar para Escola");
         carregarCentro("EscolaView");
     }
 
     @FXML
     private void handleBtnUsuarios(ActionEvent event) {
-        System.out.println("Navegar para Usuários");
         carregarCentro("UsuarioView");
     }
 
     @FXML
     private void handleBtnTurmas(ActionEvent event) {
-        System.out.println("Navegar para Turmas");
         carregarCentro("TurmaView");
     }
 
     @FXML
     private void handleBtnAlunos(ActionEvent event) {
-        System.out.println("Navegar para Alunos");
         carregarCentro("AlunoView");
     }
 
     @FXML
     private void handleBtnConteudo(ActionEvent event) {
-        System.out.println("Navegar para Conteúdos da Aula");
         carregarCentro("ConteudoAulaView");
     }
 
     @FXML
     private void handleBtnFrequencia(ActionEvent event) {
-        System.out.println("Navegar para Frequência");
         carregarCentro("FrequenciaView");
     }
 
     @FXML
     private void handleBtnNotas(ActionEvent event) {
-        System.out.println("Navegar para Notas");
         carregarCentro("NotaView");
     }
 
     @FXML
     private void handleBtnRelatorios(ActionEvent event) {
-        System.out.println("Navegar para Relatórios");
         carregarCentro("RelatoriosView");
     }
 
     @FXML
     private void handleBtnSair(ActionEvent event) {
+        if (!confirmarSaidaTelaAtual()) {
+            return;
+        }
+
         SessaoUsuario.limparSessao();
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/classcontrol/view/LoginView.fxml"));

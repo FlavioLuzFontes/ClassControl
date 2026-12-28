@@ -1,8 +1,3 @@
-/*
- * Controlador da tela de Gestão de Usuários e Perfis de Acesso.
- * Gerencia o cadastro de operadores (docentes, coordenadores, diretores) e funções institucionais no MySQL.
- */
-
 package classcontrol.controller;
 
 import classcontrol.dao.EscolaDAO;
@@ -13,6 +8,8 @@ import classcontrol.model.SessaoUsuario;
 import classcontrol.model.TipoUsuario;
 import classcontrol.model.Usuario;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import javafx.beans.property.SimpleStringProperty;
@@ -35,10 +32,7 @@ import javafx.scene.layout.HBox;
 
 public class UsuarioController implements Initializable {
 
-    // COMPONENTES DO PAINEL DE PERFIL
     @FXML private TextField txtNovoPerfil;
-
-    // COMPONENTES DO FORMULÁRIO DE USUÁRIO
     @FXML private TextField txtNomeUsuario;
     @FXML private ComboBox<Escola> cbEscola;
     @FXML private TextField txtLogin;
@@ -46,11 +40,9 @@ public class UsuarioController implements Initializable {
     @FXML private ComboBox<TipoUsuario> cbTipoUsuario;
     @FXML private CheckBox chkAtivo;
 
-    // BANNER DE FEEDBACK VISUAL
     @FXML private HBox boxMensagemSucesso;
     @FXML private Label lblMensagemSucesso;
 
-    // TABELA E COLUNAS
     @FXML private TableView<Usuario> tabelaUsuarios;
     @FXML private TableColumn<Usuario, Integer> colId;
     @FXML private TableColumn<Usuario, String> colNome;
@@ -59,14 +51,13 @@ public class UsuarioController implements Initializable {
     @FXML private TableColumn<Usuario, String> colEscola;
     @FXML private TableColumn<Usuario, String> colSituacao;
 
-    // ATRIBUTOS DE CONTROLE E ACESSO A DADOS
     private final ObservableList<Usuario> listaUsuarios = FXCollections.observableArrayList();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final TipoUsuarioDAO tipoUsuarioDAO = new TipoUsuarioDAO();
     private final EscolaDAO escolaDAO = new EscolaDAO();
     private Usuario usuarioSelecionado;
+    private boolean alteracoesPendentes = false;
 
-    // INICIALIZAÇÃO DA TELA
     @Override
     public void initialize(URL url, ResourceBundle rb) {
         colId.setCellValueFactory(new PropertyValueFactory<>("idUsuario"));
@@ -84,25 +75,29 @@ public class UsuarioController implements Initializable {
 
         tabelaUsuarios.setItems(listaUsuarios);
 
+        // Criação de novos cargos globais restrita ao Mantenedor / Master
+        if (!SessaoUsuario.isSuperAdmin() && txtNovoPerfil != null) {
+            txtNovoPerfil.setDisable(true);
+            txtNovoPerfil.setPromptText("Criação de novos cargos restrita ao Mantenedor");
+        }
+
         recarregarCombos();
         recarregarTabela();
+        configurarMonitoramentoAlteracoes();
 
-        // PREENCHE O FORMULÁRIO AO SELECIONAR UM USUÁRIO NA TABELA
         tabelaUsuarios.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
             usuarioSelecionado = novo;
             if (novo != null) {
+                String cargoAlvo = (novo.getTipoUsuario() != null) ? novo.getTipoUsuario().getDescricao() : "";
+                boolean podeEditar = usuarioDAO.podeGerenciarPerfil(cargoAlvo) && !isPerfilGlobalRestrito(cargoAlvo);
+
                 txtNomeUsuario.setText(novo.getNome());
                 txtLogin.setText(novo.getEmail());
-                txtSenha.setText(novo.getSenha());
+                txtSenha.setText(podeEditar ? novo.getSenha() : "");
                 chkAtivo.setSelected(novo.isAtivo());
 
                 if (novo.getTipoUsuario() != null) {
-                    for (TipoUsuario t : cbTipoUsuario.getItems()) {
-                        if (t.getIdTipoUsuario() == novo.getTipoUsuario().getIdTipoUsuario()) {
-                            cbTipoUsuario.setValue(t);
-                            break;
-                        }
-                    }
+                    cbTipoUsuario.setValue(novo.getTipoUsuario());
                 }
 
                 if (novo.getEscola() != null) {
@@ -113,12 +108,48 @@ public class UsuarioController implements Initializable {
                         }
                     }
                 }
+
+                definirFormularioEditavel(podeEditar);
+                alteracoesPendentes = false;
                 esconderSucesso();
             }
         });
     }
 
-    // RECARREGA OS COMBOS DE ESCOLAS E PERFIS DO BANCO
+    private boolean isPerfilGlobalRestrito(String descricao) {
+        if (SessaoUsuario.isSuperAdmin() || descricao == null) {
+            return false;
+        }
+        String d = descricao.trim();
+        return d.equalsIgnoreCase("Master") || d.equalsIgnoreCase("Mantenedor");
+    }
+
+    private void configurarMonitoramentoAlteracoes() {
+        txtNomeUsuario.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+        txtLogin.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+        txtSenha.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+    }
+
+    private void definirFormularioEditavel(boolean editavel) {
+        txtNomeUsuario.setDisable(!editavel);
+        txtLogin.setDisable(!editavel);
+        txtSenha.setDisable(!editavel);
+        cbTipoUsuario.setDisable(!editavel);
+        chkAtivo.setDisable(!editavel);
+    }
+
+    public boolean podeSair() {
+        if (!alteracoesPendentes) {
+            return true;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Alterações não salvas");
+        confirm.setHeaderText(null);
+        confirm.setContentText("Existem dados preenchidos que ainda não foram salvos. Deseja sair mesmo assim?");
+        Optional<ButtonType> resp = confirm.showAndWait();
+        return resp.isPresent() && resp.get() == ButtonType.OK;
+    }
+
     private void recarregarCombos() {
         if (SessaoUsuario.isSuperAdmin()) {
             cbEscola.getItems().setAll(escolaDAO.listarTodas());
@@ -135,24 +166,49 @@ public class UsuarioController implements Initializable {
             cbEscola.getSelectionModel().selectFirst();
         }
 
-        cbTipoUsuario.getItems().setAll(tipoUsuarioDAO.listarTodos());
+        List<TipoUsuario> todosPerfis = tipoUsuarioDAO.listarTodos();
+        List<TipoUsuario> perfisPermitidos = new ArrayList<>();
+        for (TipoUsuario t : todosPerfis) {
+            if (isPerfilGlobalRestrito(t.getDescricao())) {
+                continue;
+            }
+            if (usuarioDAO.podeGerenciarPerfil(t.getDescricao())) {
+                perfisPermitidos.add(t);
+            }
+        }
+
+        cbTipoUsuario.getItems().setAll(perfisPermitidos);
         if (!cbTipoUsuario.getItems().isEmpty()) {
             cbTipoUsuario.getSelectionModel().selectFirst();
         }
     }
 
-    // RECARREGA A TABELA DE USUÁRIOS DO BANCO
     private void recarregarTabela() {
         if (SessaoUsuario.isSuperAdmin()) {
             listaUsuarios.setAll(usuarioDAO.listarTodos());
         } else {
-            listaUsuarios.setAll(usuarioDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada()));
+            List<Usuario> daEscola = usuarioDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
+            List<Usuario> filtrados = new ArrayList<>();
+            for (Usuario u : daEscola) {
+                String cargo = (u.getTipoUsuario() != null) ? u.getTipoUsuario().getDescricao() : "";
+                if (isPerfilGlobalRestrito(cargo)) {
+                    continue;
+                }
+                if (u.isAtivo()) {
+                    filtrados.add(u);
+                }
+            }
+            listaUsuarios.setAll(filtrados);
         }
     }
 
-    // AÇÃO PARA CADASTRAR UM NOVO PERFIL / CARGO
     @FXML
     private void handleBtnAdicionarPerfil(ActionEvent event) {
+        if (!SessaoUsuario.isSuperAdmin()) {
+            exibirAlerta(Alert.AlertType.WARNING, "Acesso Restrito", "Apenas o Mantenedor pode criar novos perfis no sistema.");
+            return;
+        }
+
         String descricao = txtNovoPerfil.getText();
         if (descricao == null || descricao.trim().isEmpty()) {
             exibirAlerta(Alert.AlertType.WARNING, "Campo Obrigatório", "Digite o nome do novo perfil/função.");
@@ -171,7 +227,6 @@ public class UsuarioController implements Initializable {
         }
     }
 
-    // AÇÃO DO BOTÃO SALVAR USUÁRIO (INSERIR OU ATUALIZAR)
     @FXML
     private void handleBtnSalvar(ActionEvent event) {
         String nome = txtNomeUsuario.getText();
@@ -189,6 +244,17 @@ public class UsuarioController implements Initializable {
             return;
         }
 
+        if (isPerfilGlobalRestrito(perfil.getDescricao()) || !usuarioDAO.podeGerenciarPerfil(perfil.getDescricao())) {
+            exibirAlerta(Alert.AlertType.WARNING, "Permissão Negada", "Seu perfil não tem autorização para gerenciar o cargo: " + perfil.getDescricao());
+            return;
+        }
+
+        int idIgnorar = (usuarioSelecionado != null) ? usuarioSelecionado.getIdUsuario() : 0;
+        if (usuarioDAO.loginJaExiste(login.trim(), idIgnorar)) {
+            exibirAlerta(Alert.AlertType.WARNING, "Login Duplicado", "Já existe um usuário cadastrado com o login '" + login.trim() + "'. Informe outro login.");
+            return;
+        }
+
         if (usuarioSelecionado == null) {
             Usuario novo = new Usuario();
             novo.setNome(nome.trim());
@@ -203,8 +269,17 @@ public class UsuarioController implements Initializable {
                 mostrarSucesso("Usuário cadastrado com sucesso no banco de dados!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao gravar o usuário no Banco de Dados.");
+                return;
             }
         } else {
+            String cargoOriginal = (usuarioSelecionado.getTipoUsuario() != null)
+                    ? usuarioSelecionado.getTipoUsuario().getDescricao()
+                    : "";
+            if (isPerfilGlobalRestrito(cargoOriginal) || !usuarioDAO.podeGerenciarPerfil(cargoOriginal)) {
+                exibirAlerta(Alert.AlertType.WARNING, "Permissão Negada", "Você não tem autorização para alterar este usuário.");
+                return;
+            }
+
             usuarioSelecionado.setNome(nome.trim());
             usuarioSelecionado.setEmail(login.trim());
             usuarioSelecionado.setSenha(senha.trim());
@@ -217,6 +292,7 @@ public class UsuarioController implements Initializable {
                 mostrarSucesso("Dados do usuário atualizados com sucesso!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao atualizar os dados do usuário no Banco de Dados.");
+                return;
             }
         }
 
@@ -224,33 +300,46 @@ public class UsuarioController implements Initializable {
         limparFormulario();
     }
 
-    // AÇÃO DO BOTÃO EXCLUIR USUÁRIO
     @FXML
     private void handleBtnExcluir(ActionEvent event) {
         if (usuarioSelecionado == null) {
-            exibirAlerta(Alert.AlertType.INFORMATION, "Atenção", "Selecione um usuário na tabela para excluir.");
+            exibirAlerta(Alert.AlertType.INFORMATION, "Atenção", "Selecione um usuário na tabela para continuar.");
             return;
         }
 
+        String cargoAlvo = (usuarioSelecionado.getTipoUsuario() != null)
+                ? usuarioSelecionado.getTipoUsuario().getDescricao()
+                : "";
+
+        if (isPerfilGlobalRestrito(cargoAlvo) || !usuarioDAO.podeGerenciarPerfil(cargoAlvo)) {
+            exibirAlerta(Alert.AlertType.WARNING, "Permissão Negada", "Seu perfil não tem autorização para remover ou inativar este usuário.");
+            return;
+        }
+
+        boolean isSuperAdmin = SessaoUsuario.isSuperAdmin();
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Confirmar Exclusão");
+        confirm.setTitle(isSuperAdmin ? "Confirmar Exclusão" : "Confirmar Inativação");
         confirm.setHeaderText(null);
-        confirm.setContentText("Deseja realmente remover o usuário " + usuarioSelecionado.getNome() + "?");
+        confirm.setContentText(isSuperAdmin
+                ? "Deseja realmente excluir definitivamente o usuário " + usuarioSelecionado.getNome() + "?"
+                : "Deseja inativar o acesso de " + usuarioSelecionado.getNome() + "? (O histórico de aulas e notas será preservado)");
 
         Optional<ButtonType> resp = confirm.showAndWait();
         if (resp.isPresent() && resp.get() == ButtonType.OK) {
-            boolean ok = usuarioDAO.excluir(usuarioSelecionado.getIdUsuario());
+            boolean ok = isSuperAdmin
+                    ? usuarioDAO.excluir(usuarioSelecionado.getIdUsuario())
+                    : usuarioDAO.inativar(usuarioSelecionado.getIdUsuario(), cargoAlvo);
+
             if (ok) {
                 recarregarTabela();
                 limparFormulario();
-                mostrarSucesso("Usuário removido com sucesso!");
+                mostrarSucesso(isSuperAdmin ? "Usuário removido com sucesso!" : "Usuário inativado com sucesso!");
             } else {
-                exibirAlerta(Alert.AlertType.ERROR, "Erro", "Não foi possível excluir o usuário (verifique se ele possui turmas ou aulas vinculadas).");
+                exibirAlerta(Alert.AlertType.ERROR, "Erro", "Não foi possível concluir a operação.");
             }
         }
     }
 
-    // AÇÃO DO BOTÃO LIMPAR
     @FXML
     private void handleBtnLimpar(ActionEvent event) {
         limparFormulario();
@@ -258,13 +347,15 @@ public class UsuarioController implements Initializable {
         tabelaUsuarios.getSelectionModel().clearSelection();
     }
 
-    // MÉTODOS AUXILIARES DE INTERFACE
     private void limparFormulario() {
+        definirFormularioEditavel(true);
+        recarregarCombos();
         txtNomeUsuario.clear();
         txtLogin.clear();
         txtSenha.clear();
         chkAtivo.setSelected(true);
         usuarioSelecionado = null;
+        alteracoesPendentes = false;
     }
 
     private void mostrarSucesso(String msg) {

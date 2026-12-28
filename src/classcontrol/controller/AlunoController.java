@@ -1,14 +1,15 @@
 /**
  * Controlador da tela de Cadastro e Vinculação de Alunos.
- * Responsável por cadastrar estudantes, associá-los a turmas específicas e
- * persistir as informações diretamente no banco de dados MySQL via AlunoDAO.
+ * Gerencia o vínculo de estudantes às turmas (para Direção e Secretaria) e a consulta restrita (para Docentes e Coordenador).
  */
 package classcontrol.controller;
 
 import classcontrol.dao.AlunoDAO;
 import classcontrol.dao.TurmaDAO;
 import classcontrol.model.Aluno;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.io.File;
 import java.net.URL;
 import java.text.SimpleDateFormat;
@@ -42,12 +43,10 @@ import javafx.util.StringConverter;
 
 public class AlunoController implements Initializable {
 
-    // Painel 1: Turma
     @FXML private ComboBox<String> cbAnoLetivo;
     @FXML private ComboBox<String> cbTurma;
     @FXML private TextField txtCicloTurma;
 
-    // Painel 2: Formulário do Aluno
     @FXML private TextField txtNomeAluno;
     @FXML private TextField txtRmRa;
     @FXML private DatePicker dpDataNascimento;
@@ -58,11 +57,9 @@ public class AlunoController implements Initializable {
     @FXML private HBox boxMensagemSucesso;
     @FXML private Label lblMensagemSucesso;
 
-    // Pesquisa e Total
     @FXML private TextField txtPesquisa;
     @FXML private Label lblTotalAlunos;
 
-    // Tabela
     @FXML private TableView<Aluno> tabelaAlunos;
     @FXML private TableColumn<Aluno, Integer> colId;
     @FXML private TableColumn<Aluno, String> colNome;
@@ -73,6 +70,9 @@ public class AlunoController implements Initializable {
     private final ObservableList<Aluno> listaAlunosBase = FXCollections.observableArrayList();
     private FilteredList<Aluno> listaFiltrada;
     private Aluno alunoSelecionado;
+    private boolean alteracoesPendentes = false;
+    private boolean modoSomenteLeitura = false;
+    private boolean isProfessorLogado = false;
 
     private final AlunoDAO alunoDAO = new AlunoDAO();
     private final TurmaDAO turmaDAO = new TurmaDAO();
@@ -104,7 +104,7 @@ public class AlunoController implements Initializable {
             }
         });
 
-        // Carrega as turmas direto do banco MySQL
+        verificarPermissaoSomenteLeitura();
         recarregarComboTurmas();
 
         cbTurma.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
@@ -121,7 +121,6 @@ public class AlunoController implements Initializable {
             }
         });
 
-        // Mapeamento das colunas da tabela
         colId.setCellValueFactory(new PropertyValueFactory<>("idAluno"));
         colNome.setCellValueFactory(new PropertyValueFactory<>("nome"));
         colRmRa.setCellValueFactory(new PropertyValueFactory<>("rmRa"));
@@ -131,8 +130,8 @@ public class AlunoController implements Initializable {
         });
         colTurma.setCellValueFactory(new PropertyValueFactory<>("turma"));
 
-        // Carrega alunos do banco de dados MySQL
         recarregarAlunosBanco();
+        configurarMonitoramentoAlteracoes();
 
         listaFiltrada = new FilteredList<>(listaAlunosBase, p -> true);
         txtPesquisa.textProperty().addListener((obs, oldValue, newValue) -> {
@@ -156,7 +155,7 @@ public class AlunoController implements Initializable {
                 txtNomeAluno.setText(novo.getNome());
                 txtRmRa.setText(novo.getRmRa());
                 if (novo.getDataNascimento() != null) {
-                    LocalDate ld = novo.getDataNascimento().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                    LocalDate ld = new java.sql.Date(novo.getDataNascimento().getTime()).toLocalDate();
                     dpDataNascimento.setValue(ld);
                 } else {
                     dpDataNascimento.setValue(null);
@@ -167,11 +166,64 @@ public class AlunoController implements Initializable {
             } else {
                 dpDataNascimento.setValue(null);
             }
+            alteracoesPendentes = false;
             esconderSucesso();
             atualizarContador();
         });
 
         atualizarContador();
+    }
+
+    private void verificarPermissaoSomenteLeitura() {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        if (logado != null && logado.getTipoUsuario() != null) {
+            String cargo = logado.getTipoUsuario().getDescricao().toLowerCase();
+            isProfessorLogado = cargo.contains("professor");
+            // Professor e Coordenador Pedagógico visualizam em modo somente leitura
+            modoSomenteLeitura = isProfessorLogado || cargo.contains("coordenador");
+        }
+
+        if (modoSomenteLeitura) {
+            txtNomeAluno.setDisable(true);
+            txtRmRa.setDisable(true);
+            dpDataNascimento.setDisable(true);
+
+            ocultarBotao(btnImportar);
+            ocultarBotao(btnSalvar);
+            ocultarBotao(btnLimpar);
+            ocultarBotao(btnExcluir);
+        }
+    }
+
+    private void ocultarBotao(Button btn) {
+        if (btn != null) {
+            btn.setVisible(false);
+            btn.setManaged(false);
+        }
+    }
+
+    private void configurarMonitoramentoAlteracoes() {
+        txtNomeAluno.textProperty().addListener((o, a, n) -> {
+            if (!modoSomenteLeitura) alteracoesPendentes = true;
+        });
+        txtRmRa.textProperty().addListener((o, a, n) -> {
+            if (!modoSomenteLeitura) alteracoesPendentes = true;
+        });
+        dpDataNascimento.valueProperty().addListener((o, a, n) -> {
+            if (!modoSomenteLeitura) alteracoesPendentes = true;
+        });
+    }
+
+    public boolean podeSair() {
+        if (modoSomenteLeitura || !alteracoesPendentes) {
+            return true;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Alterações não salvas");
+        confirm.setHeaderText(null);
+        confirm.setContentText("Existem dados do aluno preenchidos que ainda não foram salvos. Deseja sair mesmo assim?");
+        Optional<ButtonType> resp = confirm.showAndWait();
+        return resp.isPresent() && resp.get() == ButtonType.OK;
     }
 
     private void recarregarComboTurmas() {
@@ -191,12 +243,23 @@ public class AlunoController implements Initializable {
     }
 
     private void recarregarAlunosBanco() {
-        listaAlunosBase.setAll(alunoDAO.listarTodos());
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        if (SessaoUsuario.isSuperAdmin()) {
+            listaAlunosBase.setAll(alunoDAO.listarTodos());
+        } else if (isProfessorLogado && logado != null) {
+            listaAlunosBase.setAll(alunoDAO.listarPorProfessor(logado.getIdUsuario()));
+        } else {
+            listaAlunosBase.setAll(alunoDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada()));
+        }
         atualizarContador();
     }
 
     @FXML
     private void handleBtnSalvar(ActionEvent event) {
+        if (modoSomenteLeitura) {
+            return;
+        }
+
         String turma = cbTurma.getValue();
         String nome = txtNomeAluno.getText();
         String rmRa = txtRmRa.getText();
@@ -222,6 +285,12 @@ public class AlunoController implements Initializable {
             return;
         }
 
+        int idIgnorar = (alunoSelecionado != null) ? alunoSelecionado.getIdAluno() : 0;
+        if (alunoDAO.rmJaExiste(rmRa.trim(), idIgnorar)) {
+            exibirAlerta(Alert.AlertType.WARNING, "RM/RA Duplicado", "Já existe um aluno cadastrado com o RM/RA '" + rmRa.trim() + "' nesta unidade escolar.");
+            return;
+        }
+
         Date dataNascimento = Date.from(localDate.atStartOfDay(ZoneId.systemDefault()).toInstant());
 
         if (alunoSelecionado == null) {
@@ -231,6 +300,7 @@ public class AlunoController implements Initializable {
                 mostrarSucesso("Aluno matriculado e salvo no banco com sucesso!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao gravar aluno no banco de dados.");
+                return;
             }
         } else {
             alunoSelecionado.setNome(nome.trim());
@@ -243,6 +313,7 @@ public class AlunoController implements Initializable {
                 mostrarSucesso("Dados do aluno atualizados no banco com sucesso!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao atualizar dados no banco de dados.");
+                return;
             }
         }
 
@@ -252,6 +323,10 @@ public class AlunoController implements Initializable {
 
     @FXML
     private void handleBtnExcluir(ActionEvent event) {
+        if (modoSomenteLeitura) {
+            return;
+        }
+
         if (alunoSelecionado == null) {
             exibirAlerta(Alert.AlertType.INFORMATION, "Atenção", "Selecione um aluno na tabela para excluir.");
             return;
@@ -270,7 +345,7 @@ public class AlunoController implements Initializable {
                 limparFormulario();
                 mostrarSucesso("Aluno excluído do banco com sucesso!");
             } else {
-                exibirAlerta(Alert.AlertType.ERROR, "Erro", "Não foi possível excluir o aluno.");
+                exibirAlerta(Alert.AlertType.ERROR, "Não Permitido", "Não foi possível excluir o aluno (ele pode possuir notas ou frequências lançadas).");
             }
         }
     }
@@ -284,14 +359,19 @@ public class AlunoController implements Initializable {
 
     @FXML
     private void handleBtnImportar(ActionEvent event) {
+        if (modoSomenteLeitura) {
+            return;
+        }
+
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Importar Arquivo de Alunos");
-        fileChooser.getExtensionFilters().addAll(
-            new FileChooser.ExtensionFilter("Documentos (*.pdf, *.csv, *.txt)", "*.pdf", "*.csv", "*.txt")
+        fileChooser.setTitle("Importar Planilha de Alunos (CSV)");
+        fileChooser.getExtensionFilters().setAll(
+            new FileChooser.ExtensionFilter("Planilhas CSV (*.csv)", "*.csv")
         );
         File arquivo = fileChooser.showOpenDialog(txtNomeAluno.getScene().getWindow());
         if (arquivo != null) {
-            mostrarSucesso("Arquivo importado com sucesso: " + arquivo.getName());
+            exibirAlerta(Alert.AlertType.INFORMATION, "Importação CSV",
+                    "Arquivo selecionado: " + arquivo.getName() + "\nA leitura em lote de arquivos CSV será habilitada na próxima versão do módulo Árbora.");
         }
     }
 
@@ -301,6 +381,7 @@ public class AlunoController implements Initializable {
         dpDataNascimento.setValue(null);
         dpDataNascimento.getEditor().clear();
         alunoSelecionado = null;
+        alteracoesPendentes = false;
     }
 
     private void mostrarSucesso(String msg) {

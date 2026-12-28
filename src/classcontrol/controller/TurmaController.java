@@ -57,6 +57,7 @@ public class TurmaController implements Initializable {
     private final TurmaDAO turmaDAO = new TurmaDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private Turma turmaSelecionada;
+    private boolean alteracoesPendentes = false;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
@@ -83,6 +84,7 @@ public class TurmaController implements Initializable {
 
         carregarProfessoresBanco();
         recarregarTabelaBanco();
+        configurarMonitoramentoAlteracoes();
 
         tabelaTurmas.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
             turmaSelecionada = novo;
@@ -98,21 +100,36 @@ public class TurmaController implements Initializable {
                         docentesDestaTurma.add(p);
                     }
                 }
+                alteracoesPendentes = false;
                 esconderSucesso();
             }
         });
     }
 
-    // Carrega dinamicamente os usuários ativos cadastrados no banco de dados
+    private void configurarMonitoramentoAlteracoes() {
+        txtCodigoTurma.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+        txtNomeTurma.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+        txtObservacoes.textProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+        cbCiclo.valueProperty().addListener((o, a, n) -> alteracoesPendentes = true);
+    }
+
+    public boolean podeSair() {
+        if (!alteracoesPendentes) {
+            return true;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Alterações não salvas");
+        confirm.setHeaderText(null);
+        confirm.setContentText("Existem dados da turma preenchidos que ainda não foram salvos. Deseja sair mesmo assim?");
+        Optional<ButtonType> resp = confirm.showAndWait();
+        return resp.isPresent() && resp.get() == ButtonType.OK;
+    }
+
+    // Carrega dinamicamente os professores ativos da escola logada
     private void carregarProfessoresBanco() {
         cbProfessor.getItems().clear();
-        var usuarios = SessaoUsuario.isSuperAdmin()
-                ? usuarioDAO.listarTodos()
-                : usuarioDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
-        for (Usuario u : usuarios) {
-            if (u.isAtivo()) {
-                cbProfessor.getItems().add(u.getNome());
-            }
+        for (Usuario u : usuarioDAO.listarProfessoresAtivos()) {
+            cbProfessor.getItems().add(u.getNome());
         }
     }
 
@@ -129,7 +146,6 @@ public class TurmaController implements Initializable {
             return;
         }
 
-        // Evita duplicar o mesmo professor na lista da turma
         for (String existente : docentesDestaTurma) {
             String nomeExistente = existente.split("\\(")[0].trim();
             if (nomeExistente.equalsIgnoreCase(professor.trim())) {
@@ -140,6 +156,7 @@ public class TurmaController implements Initializable {
 
         String item = professor.trim() + " (" + disciplina.trim() + ")";
         docentesDestaTurma.add(item);
+        alteracoesPendentes = true;
         mostrarSucesso("Docente vinculado: " + item);
     }
 
@@ -148,6 +165,7 @@ public class TurmaController implements Initializable {
         String selecionado = listProfessoresTurma.getSelectionModel().getSelectedItem();
         if (selecionado != null) {
             docentesDestaTurma.remove(selecionado);
+            alteracoesPendentes = true;
             mostrarSucesso("Vínculo removido: " + selecionado);
         } else {
             exibirAlerta(Alert.AlertType.INFORMATION, "Atenção", "Selecione um professor na lista para desvincular.");
@@ -183,6 +201,7 @@ public class TurmaController implements Initializable {
                 mostrarSucesso("Turma cadastrada com sucesso no banco de dados!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao gravar turma no banco.");
+                return;
             }
         } else {
             turmaSelecionada.setIdTurma(codigo);
@@ -196,6 +215,7 @@ public class TurmaController implements Initializable {
                 mostrarSucesso("Turma atualizada no banco de dados!");
             } else {
                 exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao atualizar turma no banco.");
+                return;
             }
         }
 
@@ -256,6 +276,7 @@ public class TurmaController implements Initializable {
         docentesDestaTurma.clear();
         txtObservacoes.clear();
         turmaSelecionada = null;
+        alteracoesPendentes = false;
     }
 
     private void mostrarSucesso(String msg) {

@@ -1,14 +1,14 @@
 /**
  * Controlador da tela de Conteúdos da Aula (Registro Pedagógico).
- * Gerencia o registro de aulas ministradas, objetivos BNCC e identificação dinâmica
- * do docente vinculado à turma selecionada via banco de dados MySQL.
  */
 package classcontrol.controller;
 
 import classcontrol.dao.ConteudoAulaDAO;
 import classcontrol.dao.TurmaDAO;
 import classcontrol.model.RegistroAula;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.net.URL;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -38,6 +38,7 @@ public class ConteudoAulaController implements Initializable {
     private boolean dadosSalvos = true;
     private boolean revertendoSelecaoTurma = false;
     private boolean revertendoData = false;
+    private boolean podeEditarTurmaAtual = true;
 
     @FXML private ComboBox<String> cbTurma;
     @FXML private TextField txtCiclo;
@@ -93,7 +94,7 @@ public class ConteudoAulaController implements Initializable {
         dpDataAula.valueProperty().addListener((obs, antigaData, novaData) -> {
             if (revertendoData) return;
             if (antigaData != null && novaData != null && !antigaData.equals(novaData)) {
-                if (!dadosSalvos && temDadosPreenchidos()) {
+                if (podeEditarTurmaAtual && !dadosSalvos && temDadosPreenchidos()) {
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Atenção: Dados Não Salvos");
                     confirm.setHeaderText("Existem anotações não salvas na data " + formatter.format(antigaData) + ".");
@@ -117,7 +118,7 @@ public class ConteudoAulaController implements Initializable {
         cbTurma.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
             if (revertendoSelecaoTurma) return;
             if (antigo != null && novo != null && !antigo.equals(novo)) {
-                if (!dadosSalvos && temDadosPreenchidos()) {
+                if (podeEditarTurmaAtual && !dadosSalvos && temDadosPreenchidos()) {
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Atenção: Dados Não Salvos");
                     confirm.setHeaderText("Existem anotações da turma " + antigo + " não salvas.");
@@ -145,7 +146,43 @@ public class ConteudoAulaController implements Initializable {
         configurarMonitoramentoModificacoes();
         txtCodigoBNCC.setOnAction(this::handleBtnInserirObjetivo);
 
+        if (cbTurma.getValue() != null) {
+            atualizarTurmaSelecionada(cbTurma.getValue());
+        } else {
+            Usuario logado = SessaoUsuario.getUsuarioLogado();
+            if (logado != null) {
+                txtProfessor.setText(logado.getNome());
+            }
+            avaliarPermissaoEdicao(null);
+        }
+
         dadosSalvos = true;
+    }
+
+    private void avaliarPermissaoEdicao(String nomeTurma) {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        String cargo = (logado != null && logado.getTipoUsuario() != null)
+                ? logado.getTipoUsuario().getDescricao().toLowerCase()
+                : "";
+
+        if (SessaoUsuario.isSuperAdmin() || cargo.contains("professor")) {
+            podeEditarTurmaAtual = true;
+        } else if (logado != null && nomeTurma != null) {
+            podeEditarTurmaAtual = turmaDAO.usuarioEstaVinculadoATurma(logado.getIdUsuario(), nomeTurma);
+        } else {
+            podeEditarTurmaAtual = false;
+        }
+
+        txtCodigoBNCC.setDisable(!podeEditarTurmaAtual);
+        txtAreaObjetivosBNCC.setEditable(podeEditarTurmaAtual);
+        txtRecursos.setEditable(podeEditarTurmaAtual);
+        txtConteudos.setEditable(podeEditarTurmaAtual);
+        txtObservacoes.setEditable(podeEditarTurmaAtual);
+        btnAula1.setDisable(!podeEditarTurmaAtual);
+        btnAula2.setDisable(!podeEditarTurmaAtual);
+        btnAula3.setDisable(!podeEditarTurmaAtual);
+        btnAula4.setDisable(!podeEditarTurmaAtual);
+        btnAula5.setDisable(!podeEditarTurmaAtual);
     }
 
     private void configurarMonitoramentoModificacoes() {
@@ -156,19 +193,28 @@ public class ConteudoAulaController implements Initializable {
     }
 
     private void atualizarTurmaSelecionada(String nomeTurma) {
+        avaliarPermissaoEdicao(nomeTurma);
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        String cargo = (logado != null && logado.getTipoUsuario() != null)
+                ? logado.getTipoUsuario().getDescricao().toLowerCase()
+                : "";
+
         if (nomeTurma != null && !nomeTurma.trim().isEmpty()) {
             List<Turma> turmas = turmaDAO.listarTodas();
             for (Turma t : turmas) {
                 if (t.getNomeTurma().equalsIgnoreCase(nomeTurma.trim())) {
                     txtCiclo.setText(t.getSala());
 
-                    // Carrega o professor associado à turma
-                    String profs = t.getProfessoresVinculados();
-                    if (profs != null && !profs.trim().isEmpty()) {
-                        String nomeLimpo = profs.split("; ")[0].split("\\(")[0].trim();
-                        txtProfessor.setText(nomeLimpo);
+                    if ((cargo.contains("professor") || podeEditarTurmaAtual) && logado != null && !SessaoUsuario.isSuperAdmin()) {
+                        txtProfessor.setText(logado.getNome());
                     } else {
-                        txtProfessor.setText("Docente Responsável");
+                        String profs = t.getProfessoresVinculados();
+                        if (profs != null && !profs.trim().isEmpty()) {
+                            String nomeLimpo = profs.split("; ")[0].split("\\(")[0].trim();
+                            txtProfessor.setText(nomeLimpo);
+                        } else {
+                            txtProfessor.setText("Sem docente vinculado");
+                        }
                     }
 
                     atualizarDisciplinas();
@@ -177,7 +223,7 @@ public class ConteudoAulaController implements Initializable {
             }
         } else {
             txtCiclo.clear();
-            txtProfessor.clear();
+            txtProfessor.setText(logado != null ? logado.getNome() : "");
         }
         carregarConteudoDaDataETurma(nomeTurma, dpDataAula.getValue());
     }
@@ -255,6 +301,8 @@ public class ConteudoAulaController implements Initializable {
 
     @FXML
     private void handleBtnInserirObjetivo(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
+
         String termo = txtCodigoBNCC.getText();
         if (termo == null || termo.trim().isEmpty()) {
             exibirAlerta(Alert.AlertType.WARNING, "Consulta BNCC", "Digite o código (ex: EI03EF01) ou uma palavra-chave para pesquisar na BNCC.");
@@ -296,6 +344,12 @@ public class ConteudoAulaController implements Initializable {
 
     @FXML
     private void handleBtnSalvar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) {
+            exibirAlerta(Alert.AlertType.WARNING, "Modo Acompanhamento",
+                    "Seu perfil está em modo de acompanhamento nesta turma. O registro só é habilitado em caso de substituição docente.");
+            return;
+        }
+
         String turma = cbTurma.getValue();
         LocalDate data = dpDataAula.getValue();
         String disciplina = cbDisciplina.getValue();
@@ -347,6 +401,8 @@ public class ConteudoAulaController implements Initializable {
 
     @FXML
     private void handleBtnNovo(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
+
         if (dadosSalvos || !temDadosPreenchidos()) {
             limparFormulario();
             esconderSucesso();
@@ -368,6 +424,7 @@ public class ConteudoAulaController implements Initializable {
 
     @FXML
     private void handleBtnCancelar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         limparFormulario();
         esconderSucesso();
         dadosSalvos = true;
@@ -398,7 +455,7 @@ public class ConteudoAulaController implements Initializable {
     }
 
     public boolean podeSair() {
-        if (!dadosSalvos && temDadosPreenchidos()) {
+        if (podeEditarTurmaAtual && !dadosSalvos && temDadosPreenchidos()) {
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle("Atenção: Dados Não Salvos");
             confirm.setHeaderText("Existem informações no registro de aula que ainda não foram salvas.");

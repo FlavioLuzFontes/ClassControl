@@ -1,4 +1,4 @@
-/*
+/**
  * Objeto de Acesso a Dados (DAO) para a entidade Turma.
  * Gerencia operações na tabela 'turma' e na associativa 'usuario_has_turma'.
  */
@@ -6,6 +6,7 @@ package classcontrol.dao;
 
 import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -44,7 +45,6 @@ public class TurmaDAO {
         return 1;
     }
 
-    // Busca o ID real do professor; retorna -1 se não encontrar (evita vincular o usuário 1 por engano)
     private int obterIdUsuarioPorNome(Connection conn, String nomeCompleto) {
         String sql = "SELECT idUsuario FROM usuario WHERE nome LIKE ? LIMIT 1";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -60,52 +60,56 @@ public class TurmaDAO {
         return -1;
     }
 
-    /**
-     * Lista todas as turmas e busca os docentes e suas respectivas disciplinas em usuario_has_turma.
-     */
+    public boolean usuarioEstaVinculadoATurma(int idUsuario, String nomeTurma) {
+        if (nomeTurma == null || nomeTurma.trim().isEmpty()) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM usuario_has_turma ut "
+                   + "INNER JOIN turma t ON ut.idTurma = t.idTurma "
+                   + "WHERE ut.idUsuario = ? AND t.nomeTurma = ? LIMIT 1";
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, idUsuario);
+            stmt.setString(2, nomeTurma.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao verificar vínculo docente na turma: " + e.getMessage());
+            return false;
+        }
+    }
+
     public List<Turma> listarTodas() {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        if (!SessaoUsuario.isSuperAdmin() && logado != null && logado.getTipoUsuario() != null) {
+            String cargo = logado.getTipoUsuario().getDescricao().toLowerCase();
+            if (cargo.contains("professor")) {
+                return listarPorProfessor(logado.getIdUsuario());
+            }
+        }
+
         List<Turma> lista = new ArrayList<>();
-        String sqlTurma = SessaoUsuario.isSuperAdmin()
-                ? "SELECT t.idTurma. t.nomeTurma, s.serie AS ciclo, t.sala, t.horairo "
-                    + "FROM turma t LEFT JOIN seire s ON t.idSerie = s.idSerie ORDER BY t.idTurma ASC"
+        boolean isSuperAdmin = SessaoUsuario.isSuperAdmin();
+
+        String sqlTurma = isSuperAdmin
+                ? "SELECT t.idTurma, t.nomeTurma, s.serie AS ciclo, t.sala, t.horario "
+                    + "FROM turma t LEFT JOIN serie s ON t.idSerie = s.idSerie ORDER BY t.idTurma ASC"
                 : "SELECT t.idTurma, t.nomeTurma, s.serie AS ciclo, t.sala, t.horario "
                     + "FROM turma t LEFT JOIN serie s ON t.idSerie = s.idSerie "
                     + "WHERE t.idEscola = ? ORDER BY t.idTurma ASC";
-                
-
-        String sqlProfs = "SELECT u.nome, COALESCE(ut.disciplina, 'Polivalente') AS disciplina "
-                        + "FROM usuario_has_turma ut "
-                        + "JOIN usuario u ON ut.idUsuario = u.idUsuario "
-                        + "WHERE ut.idTurma = ?";
 
         try (Connection conn = ConexaoBanco.getConexao();
-             PreparedStatement stmtTurma = conn.prepareStatement(sqlTurma);
-             ResultSet rsTurma = stmtTurma.executeQuery()) {
+             PreparedStatement stmtTurma = conn.prepareStatement(sqlTurma)) {
 
-            while (rsTurma.next()) {
-                int id = rsTurma.getInt("idTurma");
-                String nome = rsTurma.getString("nomeTurma");
-                String ciclo = rsTurma.getString("ciclo");
-                if (ciclo == null || ciclo.isEmpty()) {
-                    ciclo = rsTurma.getString("sala");
+            if (!isSuperAdmin) {
+                stmtTurma.setInt(1, SessaoUsuario.getIdEscolaLogada());
+            }
+
+            try (ResultSet rsTurma = stmtTurma.executeQuery()) {
+                while (rsTurma.next()) {
+                    lista.add(montarTurmaComProfessores(conn, rsTurma));
                 }
-                String horario = rsTurma.getString("horario");
-
-                List<String> profsDaTurma = new ArrayList<>();
-                try (PreparedStatement stmtProfs = conn.prepareStatement(sqlProfs)) {
-                    stmtProfs.setInt(1, id);
-                    try (ResultSet rsProfs = stmtProfs.executeQuery()) {
-                        while (rsProfs.next()) {
-                            String nomeProf = rsProfs.getString("nome");
-                            String disc = rsProfs.getString("disciplina");
-                            profsDaTurma.add(nomeProf + " (" + disc + ")");
-                        }
-                    }
-                }
-
-                String profsConcatenados = profsDaTurma.isEmpty() ? "" : String.join("; ", profsDaTurma);
-                Turma t = new Turma(id, nome, ciclo, horario, profsConcatenados);
-                lista.add(t);
             }
         } catch (SQLException e) {
             System.err.println("Erro ao listar turmas: " + e.getMessage());
@@ -113,12 +117,60 @@ public class TurmaDAO {
         return lista;
     }
 
-    /**
-     * Insere uma turma ou atualiza caso o código já exista.
-     */
+    public List<Turma> listarPorProfessor(int idUsuario) {
+        List<Turma> lista = new ArrayList<>();
+        String sql = "SELECT DISTINCT t.idTurma, t.nomeTurma, s.serie AS ciclo, t.sala, t.horario "
+                   + "FROM turma t "
+                   + "LEFT JOIN serie s ON t.idSerie = s.idSerie "
+                   + "INNER JOIN usuario_has_turma ut ON t.idTurma = ut.idTurma "
+                   + "WHERE ut.idUsuario = ? "
+                   + "ORDER BY t.idTurma ASC";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, idUsuario);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(montarTurmaComProfessores(conn, rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao listar turmas do professor: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    private Turma montarTurmaComProfessores(Connection conn, ResultSet rsTurma) throws SQLException {
+        int id = rsTurma.getInt("idTurma");
+        String nome = rsTurma.getString("nomeTurma");
+        String ciclo = rsTurma.getString("ciclo");
+        if (ciclo == null || ciclo.isEmpty()) {
+            ciclo = rsTurma.getString("sala");
+        }
+        String horario = rsTurma.getString("horario");
+
+        String sqlProfs = "SELECT u.nome, COALESCE(ut.disciplina, 'Polivalente') AS disciplina "
+                        + "FROM usuario_has_turma ut "
+                        + "JOIN usuario u ON ut.idUsuario = u.idUsuario "
+                        + "WHERE ut.idTurma = ?";
+
+        List<String> profsDaTurma = new ArrayList<>();
+        try (PreparedStatement stmtProfs = conn.prepareStatement(sqlProfs)) {
+            stmtProfs.setInt(1, id);
+            try (ResultSet rsProfs = stmtProfs.executeQuery()) {
+                while (rsProfs.next()) {
+                    profsDaTurma.add(rsProfs.getString("nome") + " (" + rsProfs.getString("disciplina") + ")");
+                }
+            }
+        }
+
+        String profsConcatenados = profsDaTurma.isEmpty() ? "" : String.join("; ", profsDaTurma);
+        return new Turma(id, nome, ciclo, horario, profsConcatenados);
+    }
+
     public boolean inserir(Turma turma) {
         String sqlInsert = "INSERT INTO turma (idTurma, nomeTurma, idSerie, sala, horario, idEscola) VALUES (?, ?, ?, ?, ?, ?)";
-        String sqlUpdate = "UPDATE turma SET nomeTurma = ?, idSerie = ?, sala = ?, horario = ? WHERE idTurma = ?";
+        String sqlUpdate = "UPDATE turma SET nomeTurma = ?, idSerie = ?, sala = ?, horario = ? WHERE idTurma = ? AND idEscola = ?";
 
         try (Connection conn = ConexaoBanco.getConexao()) {
             conn.setAutoCommit(false);
@@ -140,9 +192,17 @@ public class TurmaDAO {
                         stmtUp.setString(3, turma.getSala());
                         stmtUp.setString(4, turma.getHorario());
                         stmtUp.setInt(5, turma.getIdTurma());
-                        stmtUp.executeUpdate();
+                        stmtUp.setInt(6, SessaoUsuario.getIdEscolaLogada());
+                        int linhasAfetadas = stmtUp.executeUpdate();
+
+                        if (linhasAfetadas == 0) {
+                            conn.rollback();
+                            System.err.println("Código de turma " + turma.getIdTurma() + " já está em uso em outra unidade escolar. Informe outro código.");
+                            return false;
+                        }
                     }
                 } else {
+                    conn.rollback();
                     throw exDup;
                 }
             }

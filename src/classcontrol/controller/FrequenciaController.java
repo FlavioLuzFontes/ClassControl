@@ -1,7 +1,5 @@
 /**
- * Controlador da tela de Frequência Escolar (Chamada).
- * Responsável pelo lançamento de presença e falta dos alunos por turma e data,
- * persistindo as informações diretamente na tabela 'frequencia' do MySQL.
+ * Controlador da tela de Frequência Escolar (Chamada e Busca Ativa).
  */
 package classcontrol.controller;
 
@@ -10,16 +8,21 @@ import classcontrol.dao.FrequenciaDAO;
 import classcontrol.dao.TurmaDAO;
 import classcontrol.model.Aluno;
 import classcontrol.model.Frequencia;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -73,8 +76,10 @@ public class FrequenciaController implements Initializable {
 
     private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private boolean dadosSalvos = true;
+    private boolean chamadaJaRegistradaNoBanco = false;
     private boolean revertendoSelecaoTurma = false;
     private boolean revertendoData = false;
+    private boolean podeEditarTurmaAtual = true;
     private int proximoId = 1;
 
     @Override
@@ -102,7 +107,7 @@ public class FrequenciaController implements Initializable {
         dpDataAula.valueProperty().addListener((obs, antigaData, novaData) -> {
             if (revertendoData) return;
             if (antigaData != null && novaData != null && !antigaData.equals(novaData)) {
-                if (!dadosSalvos) {
+                if (!dadosSalvos && podeEditarTurmaAtual) {
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Atenção: Dados Não Salvos");
                     confirm.setHeaderText("Existem alterações na frequência que ainda não foram salvas.");
@@ -110,7 +115,7 @@ public class FrequenciaController implements Initializable {
                     Optional<ButtonType> resp = confirm.showAndWait();
                     if (!resp.isPresent() || resp.get() != ButtonType.OK) {
                         revertendoData = true;
-                        javafx.application.Platform.runLater(() -> {
+                        Platform.runLater(() -> {
                             dpDataAula.setValue(antigaData);
                             revertendoData = false;
                         });
@@ -126,7 +131,7 @@ public class FrequenciaController implements Initializable {
         cbTurma.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
             if (revertendoSelecaoTurma) return;
             if (antigo != null && novo != null && !antigo.equals(novo)) {
-                if (!dadosSalvos) {
+                if (!dadosSalvos && podeEditarTurmaAtual) {
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Atenção: Dados Não Salvos");
                     confirm.setHeaderText("Existem alterações na chamada da turma " + antigo + " que ainda não foram salvas.");
@@ -134,7 +139,7 @@ public class FrequenciaController implements Initializable {
                     Optional<ButtonType> resp = confirm.showAndWait();
                     if (!resp.isPresent() || resp.get() != ButtonType.OK) {
                         revertendoSelecaoTurma = true;
-                        javafx.application.Platform.runLater(() -> {
+                        Platform.runLater(() -> {
                             cbTurma.setValue(antigo);
                             revertendoSelecaoTurma = false;
                         });
@@ -155,6 +160,10 @@ public class FrequenciaController implements Initializable {
         colJustificativa.setCellValueFactory(new PropertyValueFactory<>("observacoes"));
         colJustificativa.setCellFactory(TextFieldTableCell.forTableColumn());
         colJustificativa.setOnEditCommit(event -> {
+            if (!podeEditarTurmaAtual) {
+                tabelaChamada.refresh();
+                return;
+            }
             Frequencia f = event.getRowValue();
             f.setObservacoes(event.getNewValue());
             dadosSalvos = false;
@@ -164,6 +173,12 @@ public class FrequenciaController implements Initializable {
 
         if (cbTurma.getValue() != null) {
             atualizarTurmaSelecionada(cbTurma.getValue());
+        } else {
+            Usuario logado = SessaoUsuario.getUsuarioLogado();
+            if (logado != null) {
+                txtProfessor.setText(logado.getNome());
+            }
+            avaliarPermissaoEdicao(null);
         }
 
         configurarBotoesAula(btnAula1, "1ª");
@@ -171,6 +186,53 @@ public class FrequenciaController implements Initializable {
         configurarBotoesAula(btnAula3, "3ª");
         configurarBotoesAula(btnAula4, "4ª");
         configurarBotoesAula(btnAula5, "5ª");
+
+        if (isPerfilOficialAdmin()) {
+            Platform.runLater(this::exibirRelatorioBuscaAtiva);
+        }
+    }
+
+    private String getCargoLower() {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        return (logado != null && logado.getTipoUsuario() != null)
+                ? logado.getTipoUsuario().getDescricao().toLowerCase()
+                : "";
+    }
+
+    private boolean isPerfilProfessor() {
+        return getCargoLower().contains("professor");
+    }
+
+    private boolean isPerfilOficialAdmin() {
+        String c = getCargoLower();
+        return !SessaoUsuario.isSuperAdmin() && !c.contains("diretor")
+                && (c.contains("oficial") || c.contains("secretar") || c.contains("admin"));
+    }
+
+    private boolean isPerfilCoordenador() {
+        return getCargoLower().contains("coordenador");
+    }
+
+    private void avaliarPermissaoEdicao(String nomeTurma) {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        if (SessaoUsuario.isSuperAdmin()) {
+            podeEditarTurmaAtual = true;
+        } else if (isPerfilOficialAdmin()) {
+            podeEditarTurmaAtual = false;
+        } else if (isPerfilProfessor()) {
+            podeEditarTurmaAtual = true;
+        } else if (logado != null && nomeTurma != null) {
+            podeEditarTurmaAtual = turmaDAO.usuarioEstaVinculadoATurma(logado.getIdUsuario(), nomeTurma);
+        } else {
+            podeEditarTurmaAtual = false;
+        }
+
+        tabelaChamada.setEditable(podeEditarTurmaAtual);
+        btnAula1.setDisable(!podeEditarTurmaAtual);
+        btnAula2.setDisable(!podeEditarTurmaAtual);
+        btnAula3.setDisable(!podeEditarTurmaAtual);
+        btnAula4.setDisable(!podeEditarTurmaAtual);
+        btnAula5.setDisable(!podeEditarTurmaAtual);
     }
 
     private void configurarColunaFrequencia() {
@@ -179,6 +241,11 @@ public class FrequenciaController implements Initializable {
             {
                 btnToggle.setStyle("-fx-cursor: hand; -fx-font-size: 13; -fx-background-color: transparent;");
                 btnToggle.setOnAction(e -> {
+                    if (!podeEditarTurmaAtual) {
+                        exibirAlerta(Alert.AlertType.INFORMATION, "Modo Acompanhamento",
+                                "Seu perfil está em modo de acompanhamento nesta turma. O lançamento só é habilitado quando você estiver vinculado como docente substituto.");
+                        return;
+                    }
                     Frequencia item = getTableView().getItems().get(getIndex());
                     item.setPresenca(!item.isPresenca());
                     atualizarBotao(item.isPresenca());
@@ -188,7 +255,10 @@ public class FrequenciaController implements Initializable {
             }
 
             private void atualizarBotao(boolean presente) {
-                if (presente) {
+                if (!chamadaJaRegistradaNoBanco && !podeEditarTurmaAtual) {
+                    btnToggle.setText("--");
+                    btnToggle.setStyle("-fx-font-size: 13; -fx-text-fill: #6B7280; -fx-background-color: transparent; -fx-font-weight: bold;");
+                } else if (presente) {
                     btnToggle.setText("✓");
                     btnToggle.setStyle("-fx-cursor: hand; -fx-font-size: 14; -fx-text-fill: #16A34A; -fx-background-color: transparent; -fx-font-weight: bold;");
                 } else {
@@ -205,6 +275,7 @@ public class FrequenciaController implements Initializable {
                 } else {
                     Frequencia freq = getTableView().getItems().get(getIndex());
                     atualizarBotao(freq.isPresenca());
+                    btnToggle.setDisable(!podeEditarTurmaAtual);
                     setGraphic(btnToggle);
                 }
             }
@@ -234,10 +305,14 @@ public class FrequenciaController implements Initializable {
     }
 
     private void atualizarTurmaSelecionada(String nomeTurma) {
+        avaliarPermissaoEdicao(nomeTurma);
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+
         if (nomeTurma == null || nomeTurma.trim().isEmpty()) {
             txtCiclo.clear();
-            txtProfessor.clear();
+            txtProfessor.setText(logado != null ? logado.getNome() : "");
             listaChamada.clear();
+            chamadaJaRegistradaNoBanco = false;
             atualizarContador();
             return;
         }
@@ -246,14 +321,17 @@ public class FrequenciaController implements Initializable {
         for (Turma t : turmas) {
             if (t.getNomeTurma().equalsIgnoreCase(nomeTurma.trim())) {
                 txtCiclo.setText(t.getSala());
-                
-                // Atualiza o professor da turma dinamicamente na chamada
-                String profs = t.getProfessoresVinculados();
-                if (profs != null && !profs.trim().isEmpty()) {
-                    String nomeLimpo = profs.split("; ")[0].split("\\(")[0].trim();
-                    txtProfessor.setText(nomeLimpo);
+
+                if ((isPerfilProfessor() || podeEditarTurmaAtual) && logado != null && !SessaoUsuario.isSuperAdmin()) {
+                    txtProfessor.setText(logado.getNome());
                 } else {
-                    txtProfessor.setText("Docente Responsável");
+                    String profs = t.getProfessoresVinculados();
+                    if (profs != null && !profs.trim().isEmpty()) {
+                        String nomeLimpo = profs.split("; ")[0].split("\\(")[0].trim();
+                        txtProfessor.setText(nomeLimpo);
+                    } else {
+                        txtProfessor.setText("Sem docente vinculado");
+                    }
                 }
                 break;
             }
@@ -279,9 +357,13 @@ public class FrequenciaController implements Initializable {
             }
         }
 
-        if (listaChamada.isEmpty()) {
+        chamadaJaRegistradaNoBanco = !listaChamada.isEmpty();
+
+        if (!chamadaJaRegistradaNoBanco) {
             int ordem = 1;
-            List<Aluno> alunos = alunoDAO.listarTodos();
+            List<Aluno> alunos = SessaoUsuario.isSuperAdmin()
+                    ? alunoDAO.listarTodos()
+                    : alunoDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
             for (Aluno a : alunos) {
                 if (a.getTurma() != null && a.getTurma().trim().equalsIgnoreCase(nomeTurma.trim())) {
                     String ordemFormatada = String.format("%02d", ordem++);
@@ -290,18 +372,30 @@ public class FrequenciaController implements Initializable {
             }
         }
 
+        tabelaChamada.refresh();
         atualizarContador();
         dadosSalvos = true;
     }
 
     private void atualizarContador() {
+        String sufixoModo = podeEditarTurmaAtual ? "" : "  [Modo Acompanhamento]";
+        if (!chamadaJaRegistradaNoBanco && !podeEditarTurmaAtual) {
+            lblResumoPresenca.setText("Status: [Pendente de Lançamento nesta data]" + sufixoModo);
+            return;
+        }
         long presentes = listaChamada.stream().filter(Frequencia::isPresenca).count();
         long ausentes = listaChamada.size() - presentes;
-        lblResumoPresenca.setText("Presentes: " + presentes + " | Ausentes: " + ausentes);
+        lblResumoPresenca.setText("Presentes: " + presentes + " | Ausentes: " + ausentes + sufixoModo);
     }
 
     @FXML
     private void handleBtnSalvar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) {
+            exibirAlerta(Alert.AlertType.WARNING, "Acesso Restrito",
+                    "Seu perfil não possui permissão de lançamento nesta turma.");
+            return;
+        }
+
         String turma = cbTurma.getValue();
         LocalDate localDate = dpDataAula.getValue();
         String disciplina = cbDisciplina.getValue();
@@ -320,7 +414,10 @@ public class FrequenciaController implements Initializable {
         boolean ok = frequenciaDAO.salvarChamada(listaChamada, turma, dataAula);
 
         if (ok) {
+            chamadaJaRegistradaNoBanco = true;
             dadosSalvos = true;
+            tabelaChamada.refresh();
+            atualizarContador();
             mostrarSucesso("Frequência de " + listaChamada.size() + " alunos gravada com sucesso no banco!");
         } else {
             exibirAlerta(Alert.AlertType.ERROR, "Erro", "Falha ao gravar chamada no banco de dados.");
@@ -329,6 +426,7 @@ public class FrequenciaController implements Initializable {
 
     @FXML
     private void handleBtnNovo(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         reiniciarChamada();
         esconderSucesso();
         dadosSalvos = false;
@@ -336,6 +434,7 @@ public class FrequenciaController implements Initializable {
 
     @FXML
     private void handleMarcarTodosPresentes(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         for (Frequencia item : listaChamada) {
             item.setPresenca(true);
         }
@@ -355,12 +454,18 @@ public class FrequenciaController implements Initializable {
 
     @FXML
     private void handleBtnCancelar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         reiniciarChamada();
         esconderSucesso();
     }
 
     @FXML
     private void handleBtnPesquisar(ActionEvent event) {
+        if (!isPerfilProfessor() && !isPerfilCoordenador()) {
+            exibirRelatorioBuscaAtiva();
+            return;
+        }
+
         TextInputDialog dialog = new TextInputDialog();
         dialog.setTitle("Pesquisar Aluno");
         dialog.setHeaderText("Localizar aluno na lista de chamada");
@@ -379,8 +484,57 @@ public class FrequenciaController implements Initializable {
         });
     }
 
+    private void exibirRelatorioBuscaAtiva() {
+        List<Turma> turmasEscola = turmaDAO.listarTodas();
+        Map<String, String> cicloPorTurma = new HashMap<>();
+        for (Turma t : turmasEscola) {
+            cicloPorTurma.put(t.getNomeTurma().toLowerCase(), t.getSala() != null ? t.getSala() : "");
+        }
+
+        List<Frequencia> todas = frequenciaDAO.listarTodas();
+        Map<String, int[]> contagem = new HashMap<>();
+        Map<String, String> turmaDoAluno = new HashMap<>();
+
+        for (Frequencia f : todas) {
+            if (f.getTurma() == null || !cicloPorTurma.containsKey(f.getTurma().toLowerCase())) {
+                continue;
+            }
+            String chave = f.getNomeAluno() + " (" + f.getTurma() + ")";
+            turmaDoAluno.put(chave, f.getTurma());
+            int[] c = contagem.computeIfAbsent(chave, k -> new int[2]);
+            c[0]++;
+            if (f.isPresenca()) c[1]++;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, int[]> entry : contagem.entrySet()) {
+            int total = entry.getValue()[0];
+            int pres = entry.getValue()[1];
+            if (total == 0) continue;
+
+            double perc = ((double) pres / total) * 100.0;
+            String turma = turmaDoAluno.get(entry.getKey());
+            String ciclo = cicloPorTurma.getOrDefault(turma.toLowerCase(), "").toLowerCase();
+            double pisoLegal = ciclo.contains("infantil") ? 60.0 : 75.0;
+
+            if (perc < pisoLegal) {
+                int faltas = total - pres;
+                sb.append(String.format("• %s — Presença: %.1f%% (%d falta(s) em %d aula(s) | Mínimo legal: %.0f%%)\n",
+                        entry.getKey(), perc, faltas, total, pisoLegal));
+            }
+        }
+
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Busca Ativa — Acompanhamento de Infrequência (LDB)");
+        alert.setHeaderText("Estudantes abaixo do mínimo de frequência exigido (75% EF/EM | 60% EI):");
+        alert.setContentText(sb.length() > 0
+                ? sb.toString()
+                : "Nenhum estudante da unidade encontra-se abaixo do limite mínimo de presença até o momento.");
+        alert.showAndWait();
+    }
+
     public boolean podeSair() {
-        if (!dadosSalvos) {
+        if (podeEditarTurmaAtual && !dadosSalvos) {
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle("Atenção: Dados Não Salvos");
             confirm.setHeaderText("Existem alterações na frequência que ainda não foram salvas.");

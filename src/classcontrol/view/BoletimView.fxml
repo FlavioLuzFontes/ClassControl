@@ -65,15 +65,14 @@
                   <TableColumn fx:id="colSituacao" prefWidth="140.0" text="Situação" />
                </columns>
                <columnResizePolicy>
-                  <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                </columnResizePolicy>
             </TableView>
 
             <!-- Ações de Impressão e PDF -->
             <HBox spacing="15.0">
                <children>
-                  <Button onAction="#handleBtnExportarPdf" style="-fx-background-color: #0E4B56; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="📄 Exportar Boletim (PDF)" />
-                  <Button onAction="#handleBtnImprimir" style="-fx-background-color: #1A7A8A; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="🖨 Imprimir Boletins" />
+                  <!-- <Button onAction="#handleBtnExportarPdf" style="-fx-background-color: #0E4B56; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="📄 Exportar Boletim (PDF)" /> -->
+                  <Button onAction="#handleBtnImprimir" style="-fx-background-color: #1A7A8A; -fx-text-fill: white; -fx-padding: 8 18; -fx-background-radius: 6;" text="🖨 Imprimir / Salvar PDF" />
                </children>
             </HBox>
          </children>

@@ -1,7 +1,7 @@
 /**
  * Controlador do Diário de Classe Digital.
  * Apresenta o histórico de chamadas, conteúdos aplicados e painel de Busca Ativa
- * integrados diretamente à base de dados MySQL.
+ * com isolamento por escola e por professor vinculado.
  */
 package classcontrol.controller;
 
@@ -13,11 +13,17 @@ import classcontrol.model.Aluno;
 import classcontrol.model.Frequencia;
 import classcontrol.model.ItemBuscaAtiva;
 import classcontrol.model.RegistroAula;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import javafx.beans.property.SimpleStringProperty;
@@ -26,6 +32,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.print.PrinterJob;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
@@ -64,7 +71,8 @@ public class DiarioClasseController implements Initializable {
     @FXML private TableColumn<RegistroAula, String> colContConteudos;
     @FXML private TableColumn<RegistroAula, String> colContObjetivos;
 
-    private final java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd/MM/yyyy");
+    private final SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+    private final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final TurmaDAO turmaDAO = new TurmaDAO();
     private final AlunoDAO alunoDAO = new AlunoDAO();
@@ -81,10 +89,27 @@ public class DiarioClasseController implements Initializable {
         cbPeriodo.getItems().addAll("1º Bimestre", "2º Bimestre", "3º Bimestre", "4º Bimestre", "Anual");
         cbPeriodo.getSelectionModel().selectFirst();
 
-        cbTurma.getItems().add("Todas as Turmas");
+        cbTurma.getItems().clear();
         List<Turma> turmas = turmaDAO.listarTodas();
-        for (Turma t : turmas) {
-            cbTurma.getItems().add(t.getNomeTurma());
+
+        if (isProfessor()) {
+            if (turmas.isEmpty()) {
+                cbTurma.getItems().add("Nenhuma turma vinculada");
+                cbTurma.setDisable(true);
+            } else {
+                if (turmas.size() > 1) {
+                    cbTurma.getItems().add("Todas as Minhas Turmas");
+                }
+                for (Turma t : turmas) {
+                    cbTurma.getItems().add(t.getNomeTurma());
+                }
+                cbTurma.setDisable(false);
+            }
+        } else {
+            cbTurma.getItems().add("Todas as Turmas");
+            for (Turma t : turmas) {
+                cbTurma.getItems().add(t.getNomeTurma());
+            }
         }
 
         if (cbTurma.getItems().size() > 1) {
@@ -94,10 +119,18 @@ public class DiarioClasseController implements Initializable {
         }
 
         cbTurma.getSelectionModel().selectedItemProperty().addListener((obs, vAnt, vNov) -> carregarTudo());
+        cbPeriodo.getSelectionModel().selectedItemProperty().addListener((obs, vAnt, vNov) -> carregarTudo());
         carregarTudo();
     }
 
+    private boolean isProfessor() {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        return !SessaoUsuario.isSuperAdmin() && logado != null && logado.getTipoUsuario() != null
+                && logado.getTipoUsuario().getDescricao().toLowerCase().contains("professor");
+    }
+
     private void configurarColunas() {
+        // Frequencia.getDataAula() é java.util.Date -> usa SimpleDateFormat
         colFreqData.setCellValueFactory(c -> new SimpleStringProperty(
             c.getValue().getDataAula() != null ? sdf.format(c.getValue().getDataAula()) : ""
         ));
@@ -108,8 +141,9 @@ public class DiarioClasseController implements Initializable {
         colBuscaFreq.setCellValueFactory(new PropertyValueFactory<>("frequencia"));
         colBuscaFaltas.setCellValueFactory(new PropertyValueFactory<>("faltas"));
 
+        // RegistroAula.getDataAula() é java.time.LocalDate -> usa DateTimeFormatter (corrige o erro da linha 112)
         colContData.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getDataAula() != null ? sdf.format(c.getValue().getDataAula()) : ""
+            c.getValue().getDataAula() != null ? c.getValue().getDataAula().format(dtf) : ""
         ));
         colContTurma.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTurma()));
         colContDisciplina.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getDisciplina()));
@@ -125,15 +159,38 @@ public class DiarioClasseController implements Initializable {
 
     private void carregarTudo() {
         String turmaSel = cbTurma.getValue();
-        if (turmaSel == null) return;
-        boolean todas = turmaSel.equalsIgnoreCase("Todas as Turmas");
+        if (turmaSel == null || turmaSel.equalsIgnoreCase("Nenhuma turma vinculada")) {
+            tabelaConteudos.setItems(FXCollections.observableArrayList());
+            tabelaFrequencia.setItems(FXCollections.observableArrayList());
+            tabelaBuscaAtiva.setItems(FXCollections.observableArrayList());
+            lblTotalAlunos.setText("0");
+            lblTotalAulas.setText("0");
+            lblAlertaBuscaAtiva.setText("0");
+            lblFrequenciaMedia.setText("0%");
+            return;
+        }
+
+        boolean todas = turmaSel.equalsIgnoreCase("Todas as Turmas")
+                || turmaSel.equalsIgnoreCase("Todas as Minhas Turmas");
+
+        // Mapeia as turmas permitidas e seus ciclos para aplicar o piso legal correto (LDB)
+        List<Turma> turmasPermitidas = turmaDAO.listarTodas();
+        Set<String> nomesPermitidos = new HashSet<>();
+        Map<String, String> cicloPorTurma = new HashMap<>();
+        for (Turma t : turmasPermitidas) {
+            nomesPermitidos.add(t.getNomeTurma().trim().toLowerCase());
+            cicloPorTurma.put(t.getNomeTurma().trim().toLowerCase(), t.getSala() != null ? t.getSala().toLowerCase() : "");
+        }
 
         List<RegistroAula> registros = conteudoAulaDAO.listarTodos();
         List<RegistroAula> listaCont = new ArrayList<>();
         Set<String> datasAulas = new HashSet<>();
 
         for (RegistroAula r : registros) {
-            if (todas || (r.getTurma() != null && r.getTurma().equalsIgnoreCase(turmaSel.trim()))) {
+            String tNome = r.getTurma() != null ? r.getTurma().trim() : "";
+            if (!nomesPermitidos.contains(tNome.toLowerCase())) continue;
+
+            if (todas || tNome.equalsIgnoreCase(turmaSel.trim())) {
                 listaCont.add(r);
                 if (r.getDataAula() != null) {
                     datasAulas.add(r.getDataAula().toString());
@@ -148,7 +205,10 @@ public class DiarioClasseController implements Initializable {
         int totalRegistros = 0;
 
         for (Frequencia f : frequencias) {
-            if (todas || (f.getTurma() != null && f.getTurma().equalsIgnoreCase(turmaSel.trim()))) {
+            String tNome = f.getTurma() != null ? f.getTurma().trim() : "";
+            if (!nomesPermitidos.contains(tNome.toLowerCase())) continue;
+
+            if (todas || tNome.equalsIgnoreCase(turmaSel.trim())) {
                 listaFreq.add(f);
                 totalRegistros++;
                 if (f.isPresenca()) totalPresencas++;
@@ -156,31 +216,45 @@ public class DiarioClasseController implements Initializable {
         }
         tabelaFrequencia.setItems(FXCollections.observableArrayList(listaFreq));
 
-        List<Aluno> alunos = alunoDAO.listarTodos();
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        List<Aluno> alunos;
+        if (SessaoUsuario.isSuperAdmin()) {
+            alunos = alunoDAO.listarTodos();
+        } else if (isProfessor() && logado != null) {
+            alunos = alunoDAO.listarPorProfessor(logado.getIdUsuario());
+        } else {
+            alunos = alunoDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
+        }
+
         List<ItemBuscaAtiva> listaBuscaAtiva = new ArrayList<>();
         int contAlunosTurma = 0;
 
         for (Aluno a : alunos) {
-            if (todas || (a.getTurma() != null && a.getTurma().equalsIgnoreCase(turmaSel.trim()))) {
+            String tAluno = a.getTurma() != null ? a.getTurma().trim() : "";
+            if (!nomesPermitidos.contains(tAluno.toLowerCase())) continue;
+
+            if (todas || tAluno.equalsIgnoreCase(turmaSel.trim())) {
                 contAlunosTurma++;
                 String nome = a.getNome();
                 int chamadas = 0;
                 int pres = 0;
                 int faltas = 0;
 
-                for (Frequencia f : frequencias) {
-                    if (f.getNomeAluno() != null && f.getNomeAluno().equalsIgnoreCase(nome)) {
-                        if (todas || (f.getTurma() != null && f.getTurma().equalsIgnoreCase(turmaSel.trim()))) {
-                            chamadas++;
-                            if (f.isPresenca()) pres++;
-                            else faltas++;
-                        }
+                for (Frequencia f : listaFreq) {
+                    if (f.getNomeAluno() != null && f.getNomeAluno().equalsIgnoreCase(nome)
+                            && f.getTurma() != null && f.getTurma().trim().equalsIgnoreCase(tAluno)) {
+                        chamadas++;
+                        if (f.isPresenca()) pres++;
+                        else faltas++;
                     }
                 }
 
                 if (chamadas > 0) {
                     double perc = Math.round(((double) pres / chamadas) * 100.0);
-                    if (perc < 75.0) {
+                    String ciclo = cicloPorTurma.getOrDefault(tAluno.toLowerCase(), "");
+                    double pisoLegal = ciclo.contains("infantil") ? 60.0 : 75.0;
+
+                    if (perc < pisoLegal) {
                         listaBuscaAtiva.add(new ItemBuscaAtiva(nome, perc, faltas));
                     }
                 }
@@ -216,12 +290,19 @@ public class DiarioClasseController implements Initializable {
 
     @FXML
     private void handleBtnExportarPdf(ActionEvent event) {
-        exibirMensagem("Exportação Oficial", "Diário de Classe gerado em formato PDF com sucesso!");
+        exibirMensagem("Exportação em PDF", "Para salvar em PDF pelo Windows, clique em 'Imprimir' e selecione 'Microsoft Print to PDF'.");
     }
 
     @FXML
     private void handleBtnImprimir(ActionEvent event) {
-        exibirMensagem("Impressão", "A enviar Diário de Classe para a impressora padrão...");
+        PrinterJob job = PrinterJob.createPrinterJob();
+        if (job != null && job.showPrintDialog(tabelaFrequencia.getScene().getWindow())) {
+            boolean ok = job.printPage(tabelaFrequencia);
+            if (ok) {
+                job.endJob();
+                exibirMensagem("Impressão", "Diário de Classe enviado com sucesso para a impressora selecionada.");
+            }
+        }
     }
 
     private void exibirMensagem(String titulo, String msg) {

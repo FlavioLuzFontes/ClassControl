@@ -1,7 +1,5 @@
 /**
  * Controlador da tela de Lançamento de Avaliações e Notas.
- * Realiza o registro e a consulta de notas dos estudantes persistindo os dados
- * diretamente nas tabelas 'nota' e 'atividadeAvaliativa' do MySQL via NotaDAO.
  */
 package classcontrol.controller;
 
@@ -10,7 +8,9 @@ import classcontrol.dao.NotaDAO;
 import classcontrol.dao.TurmaDAO;
 import classcontrol.model.Aluno;
 import classcontrol.model.Nota;
+import classcontrol.model.SessaoUsuario;
 import classcontrol.model.Turma;
+import classcontrol.model.Usuario;
 import java.net.URL;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -32,7 +32,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.cell.TextFieldTableCell;
 import javafx.scene.layout.HBox;
@@ -41,6 +40,7 @@ import javafx.util.StringConverter;
 public class NotaController implements Initializable {
 
     private boolean revertendoSelecaoTurma = false;
+    private boolean podeEditarTurmaAtual = true;
 
     @FXML private TextField txtAnoLetivo;
     @FXML private ComboBox<String> cbTurma;
@@ -108,6 +108,10 @@ public class NotaController implements Initializable {
         colObservacoes.setCellValueFactory(new PropertyValueFactory<>("observacoes"));
         colObservacoes.setCellFactory(TextFieldTableCell.forTableColumn());
         colObservacoes.setOnEditCommit(event -> {
+            if (!podeEditarTurmaAtual) {
+                tabelaNotas.refresh();
+                return;
+            }
             Nota n = event.getRowValue();
             n.setObservacoes(event.getNewValue());
             dadosSalvos = false;
@@ -116,12 +120,16 @@ public class NotaController implements Initializable {
 
         tabelaNotas.setItems(listaNotas);
 
+        // Ao trocar a data ou o tipo de avaliação, recarrega apenas os lançamentos daquela combinação
+        dpDataAvaliacao.valueProperty().addListener((obs, o, n) -> atualizarTurma(cbTurma.getValue()));
+        cbTipoAvaliacao.valueProperty().addListener((obs, o, n) -> atualizarTurma(cbTurma.getValue()));
+
         cbTurma.getSelectionModel().selectedItemProperty().addListener((obs, antigo, novo) -> {
             if (revertendoSelecaoTurma) {
                 return;
             }
             if (antigo != null && novo != null && !antigo.equals(novo)) {
-                if (temNotasDigitadas() && !dadosSalvos) {
+                if (podeEditarTurmaAtual && temNotasDigitadas() && !dadosSalvos) {
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Atenção: Dados Não Salvos");
                     confirm.setHeaderText("Existem notas digitadas para a turma " + antigo + " que ainda não foram salvas.");
@@ -142,7 +150,27 @@ public class NotaController implements Initializable {
 
         if (cbTurma.getValue() != null) {
             atualizarTurma(cbTurma.getValue());
+        } else {
+            avaliarPermissaoEdicao(null);
         }
+    }
+
+    private void avaliarPermissaoEdicao(String nomeTurma) {
+        Usuario logado = SessaoUsuario.getUsuarioLogado();
+        String cargo = (logado != null && logado.getTipoUsuario() != null)
+                ? logado.getTipoUsuario().getDescricao().toLowerCase()
+                : "";
+
+        if (SessaoUsuario.isSuperAdmin() || cargo.contains("professor")) {
+            podeEditarTurmaAtual = true;
+        } else if (logado != null && nomeTurma != null) {
+            podeEditarTurmaAtual = turmaDAO.usuarioEstaVinculadoATurma(logado.getIdUsuario(), nomeTurma);
+        } else {
+            podeEditarTurmaAtual = false;
+        }
+
+        tabelaNotas.setEditable(podeEditarTurmaAtual);
+        txtDescricao.setEditable(podeEditarTurmaAtual);
     }
 
     private void configurarColunaNota() {
@@ -161,6 +189,11 @@ public class NotaController implements Initializable {
             @Override
             public void startEdit() {
                 if (isEmpty()) return;
+                if (!podeEditarTurmaAtual) {
+                    exibirAlerta(Alert.AlertType.INFORMATION, "Modo Acompanhamento",
+                            "Seu perfil está em modo de acompanhamento nesta turma. O lançamento só é habilitado em caso de substituição docente.");
+                    return;
+                }
                 Nota n = getTableView().getItems().get(getIndex());
                 if (n.isBloqueado()) {
                     exibirAlerta(Alert.AlertType.WARNING, "Aluno Bloqueado", "Este aluno possui matrícula bloqueada para lançamento.");
@@ -244,6 +277,8 @@ public class NotaController implements Initializable {
     }
 
     private void atualizarTurma(String nomeTurma) {
+        avaliarPermissaoEdicao(nomeTurma);
+
         if (nomeTurma == null || nomeTurma.trim().isEmpty()) {
             txtCiclo.clear();
             listaNotas.clear();
@@ -265,7 +300,9 @@ public class NotaController implements Initializable {
         String desc = txtDescricao.getText();
 
         List<Nota> notasBanco = notaDAO.listarTodas();
-        List<Aluno> alunosBanco = alunoDAO.listarTodos();
+        List<Aluno> alunosBanco = SessaoUsuario.isSuperAdmin()
+                ? alunoDAO.listarTodos()
+                : alunoDAO.listarPorEscola(SessaoUsuario.getIdEscolaLogada());
         int ordem = 1;
 
         for (Aluno a : alunosBanco) {
@@ -274,7 +311,12 @@ public class NotaController implements Initializable {
                 double notaSalva = -1.0;
 
                 for (Nota nb : notasBanco) {
-                    if (nb.getNomeAluno() != null && nb.getNomeAluno().equalsIgnoreCase(a.getNome())) {
+                    boolean mesmaTurma = nb.getTurma() != null && nb.getTurma().equalsIgnoreCase(nomeTurma.trim());
+                    boolean mesmoAluno = nb.getNomeAluno() != null && nb.getNomeAluno().equalsIgnoreCase(a.getNome());
+                    boolean mesmaData = data != null && nb.getDataAvaliacao() != null && nb.getDataAvaliacao().equals(data);
+                    boolean mesmoTipo = tipo == null || nb.getTipoAvaliacao() == null || nb.getTipoAvaliacao().equalsIgnoreCase(tipo.trim());
+
+                    if (mesmaTurma && mesmoAluno && mesmaData && mesmoTipo) {
                         notaSalva = nb.getNota();
                         break;
                     }
@@ -297,10 +339,11 @@ public class NotaController implements Initializable {
                 count++;
             }
         }
+        String sufixo = podeEditarTurmaAtual ? "" : "  [Modo Acompanhamento]";
         if (count > 0) {
-            lblMediaTurma.setText(String.format("Média da Avaliação: %.2f", (soma / count)).replace('.', ','));
+            lblMediaTurma.setText(String.format("Média da Avaliação: %.2f%s", (soma / count), sufixo).replace('.', ','));
         } else {
-            lblMediaTurma.setText("Média da Avaliação: --");
+            lblMediaTurma.setText("Média da Avaliação: --" + sufixo);
         }
     }
 
@@ -318,6 +361,12 @@ public class NotaController implements Initializable {
 
     @FXML
     private void handleBtnSalvar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) {
+            exibirAlerta(Alert.AlertType.WARNING, "Modo Acompanhamento",
+                    "Seu perfil está em modo de acompanhamento nesta turma. O lançamento só é habilitado em caso de substituição docente.");
+            return;
+        }
+
         String turma = cbTurma.getValue();
         LocalDate data = dpDataAvaliacao.getValue();
         String tipo = cbTipoAvaliacao.getValue();
@@ -351,6 +400,7 @@ public class NotaController implements Initializable {
 
     @FXML
     private void handleBtnNovo(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         limparCamposNotas();
         esconderSucesso();
         dadosSalvos = false;
@@ -370,6 +420,7 @@ public class NotaController implements Initializable {
 
     @FXML
     private void handleBtnCancelar(ActionEvent event) {
+        if (!podeEditarTurmaAtual) return;
         atualizarTurma(cbTurma.getValue());
         esconderSucesso();
         dadosSalvos = true;
@@ -377,27 +428,12 @@ public class NotaController implements Initializable {
 
     @FXML
     private void handleBtnPesquisar(ActionEvent event) {
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("Pesquisar Aluno");
-        dialog.setHeaderText("Localizar aluno na planilha de notas");
-        dialog.setContentText("Nome ou Matrícula:");
-        dialog.showAndWait().ifPresent(termo -> {
-            if (!termo.trim().isEmpty()) {
-                for (Nota n : listaNotas) {
-                    if ((n.getNomeAluno() != null && n.getNomeAluno().toLowerCase().contains(termo.toLowerCase().trim()))
-                            || (n.getMatricula() != null && n.getMatricula().contains(termo.trim()))) {
-                        tabelaNotas.getSelectionModel().select(n);
-                        tabelaNotas.scrollTo(n);
-                        return;
-                    }
-                }
-                exibirAlerta(Alert.AlertType.INFORMATION, "Não Encontrado", "Nenhum aluno localizado com o termo: " + termo);
-            }
-        });
+        atualizarTurma(cbTurma.getValue());
+        esconderSucesso();
     }
 
     public boolean podeSair() {
-        if (temNotasDigitadas() && !dadosSalvos) {
+        if (podeEditarTurmaAtual && temNotasDigitadas() && !dadosSalvos) {
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle("Atenção: Dados Não Salvos");
             confirm.setHeaderText("Existem notas digitadas que ainda não foram salvas.");

@@ -1,10 +1,11 @@
 /**
  * Objeto de Acesso a Dados (DAO) para a entidade Aluno e Matrícula.
- * Gerencia a inserção, consulta, atualização e exclusão nas tabelas 'aluno' e 'matricula'.
+ * Gerencia a inserção, consulta multi-escola/por docente, atualização e exclusão nas tabelas 'aluno' e 'matricula'.
  */
 package classcontrol.dao;
 
 import classcontrol.model.Aluno;
+import classcontrol.model.SessaoUsuario;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -16,25 +17,54 @@ import java.util.List;
 
 public class AlunoDAO {
 
-    /**
-     * Obtém o ID da turma pelo nome.
-     */
     private int obterIdTurmaPorNome(Connection conn, String nomeTurma) throws SQLException {
-        String sql = "SELECT idTurma FROM turma WHERE nomeTurma = ? LIMIT 1";
+        boolean isSuperAdmin = SessaoUsuario.isSuperAdmin();
+        String sql = isSuperAdmin
+                ? "SELECT idTurma FROM turma WHERE nomeTurma = ? LIMIT 1"
+                : "SELECT idTurma FROM turma WHERE nomeTurma = ? AND idEscola = ? LIMIT 1";
+
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, nomeTurma);
+            if (!isSuperAdmin) {
+                stmt.setInt(2, SessaoUsuario.getIdEscolaLogada());
+            }
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
                     return rs.getInt("idTurma");
                 }
             }
         }
-        return 1; // Padrão caso não localize
+        return -1;
     }
 
-    /**
-     * Lista todos os alunos vinculados com as respectivas turmas ativas.
-     */
+    public boolean rmJaExiste(String rmRa, int idAlunoIgnorar) {
+        if (rmRa == null || rmRa.trim().isEmpty()) {
+            return false;
+        }
+        boolean isSuperAdmin = SessaoUsuario.isSuperAdmin();
+        String sql = isSuperAdmin
+                ? "SELECT 1 FROM aluno WHERE telefone = ? AND idAluno <> ? LIMIT 1"
+                : "SELECT 1 FROM aluno a "
+                    + "INNER JOIN matricula m ON a.idAluno = m.idAluno "
+                    + "INNER JOIN turma t ON m.idTurma = t.idTurma "
+                    + "WHERE a.telefone = ? AND a.idAluno <> ? AND t.idEscola = ? LIMIT 1";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, rmRa.trim());
+            stmt.setInt(2, idAlunoIgnorar);
+            if (!isSuperAdmin) {
+                stmt.setInt(3, SessaoUsuario.getIdEscolaLogada());
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao verificar RM/RA duplicado: " + e.getMessage());
+            return false;
+        }
+    }
+
     public List<Aluno> listarTodos() {
         List<Aluno> lista = new ArrayList<>();
         String sql = "SELECT a.idAluno, a.nome, a.dataNascimento, a.telefone AS rmRa, t.nomeTurma "
@@ -48,17 +78,7 @@ public class AlunoDAO {
              ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
-                int id = rs.getInt("idAluno");
-                String nome = rs.getString("nome");
-                Date dataNasc = rs.getDate("dataNascimento");
-                String rmRa = rs.getString("rmRa");
-                String turma = rs.getString("nomeTurma");
-                if (turma == null) {
-                    turma = "Sem Turma";
-                }
-
-                Aluno a = new Aluno(id, nome, rmRa != null ? rmRa : "", dataNasc, turma);
-                lista.add(a);
+                lista.add(mapearAluno(rs));
             }
         } catch (SQLException e) {
             System.err.println("Erro ao listar alunos: " + e.getMessage());
@@ -66,22 +86,92 @@ public class AlunoDAO {
         return lista;
     }
 
-    /**
-     * Insere um novo aluno e cria automaticamente o registo de matrícula associado à turma.
-     */
+    public List<Aluno> listarPorEscola(int idEscola) {
+        List<Aluno> lista = new ArrayList<>();
+        String sql = "SELECT DISTINCT a.idAluno, a.nome, a.dataNascimento, a.telefone AS rmRa, t.nomeTurma "
+                   + "FROM aluno a "
+                   + "INNER JOIN matricula m ON a.idAluno = m.idAluno "
+                   + "INNER JOIN turma t ON m.idTurma = t.idTurma "
+                   + "WHERE t.idEscola = ? "
+                   + "ORDER BY a.nome ASC";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, idEscola);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(mapearAluno(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao listar alunos por escola: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    public List<Aluno> listarPorProfessor(int idUsuario) {
+        List<Aluno> lista = new ArrayList<>();
+        String sql = "SELECT DISTINCT a.idAluno, a.nome, a.dataNascimento, a.telefone AS rmRa, t.nomeTurma "
+                   + "FROM aluno a "
+                   + "INNER JOIN matricula m ON a.idAluno = m.idAluno "
+                   + "INNER JOIN turma t ON m.idTurma = t.idTurma "
+                   + "INNER JOIN usuario_has_turma uht ON t.idTurma = uht.idTurma "
+                   + "WHERE uht.idUsuario = ? "
+                   + "ORDER BY a.nome ASC";
+
+        try (Connection conn = ConexaoBanco.getConexao();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, idUsuario);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(mapearAluno(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao listar alunos do professor: " + e.getMessage());
+        }
+        return lista;
+    }
+
+    private Aluno mapearAluno(ResultSet rs) throws SQLException {
+        int id = rs.getInt("idAluno");
+        String nome = rs.getString("nome");
+        Date dataNasc = rs.getDate("dataNascimento");
+        String rmRa = rs.getString("rmRa");
+        String turma = rs.getString("nomeTurma");
+        if (turma == null) {
+            turma = "Sem Turma";
+        }
+        return new Aluno(id, nome, rmRa != null ? rmRa : "", dataNasc, turma);
+    }
+
     public boolean inserir(Aluno aluno) {
+        if (rmJaExiste(aluno.getRmRa(), 0)) {
+            System.err.println("Já existe um aluno cadastrado com o RM/RA: " + aluno.getRmRa());
+            return false;
+        }
+
         String sqlAluno = "INSERT INTO aluno (nome, dataNascimento, endereco, telefone, situacao) VALUES (?, ?, ?, ?, 'Ativo')";
         String sqlMatricula = "INSERT INTO matricula (idAluno, idTurma, dataMatricula, matriculaSituacao) VALUES (?, ?, CURDATE(), 'Ativa')";
 
         try (Connection conn = ConexaoBanco.getConexao()) {
-            conn.setAutoCommit(false); // Transação garantida
+            conn.setAutoCommit(false);
+
+            int idTurma = obterIdTurmaPorNome(conn, aluno.getTurma());
+            if (idTurma <= 0) {
+                conn.rollback();
+                System.err.println("Turma não encontrada na unidade logada: " + aluno.getTurma());
+                return false;
+            }
 
             int novoIdAluno = -1;
             try (PreparedStatement stmt = conn.prepareStatement(sqlAluno, Statement.RETURN_GENERATED_KEYS)) {
                 stmt.setString(1, aluno.getNome());
                 stmt.setDate(2, new Date(aluno.getDataNascimento().getTime()));
                 stmt.setString(3, "Endereço Institucional");
-                stmt.setString(4, aluno.getRmRa()); // Persiste RM/RA
+                stmt.setString(4, aluno.getRmRa());
 
                 stmt.executeUpdate();
                 try (ResultSet rs = stmt.getGeneratedKeys()) {
@@ -93,7 +183,6 @@ public class AlunoDAO {
             }
 
             if (novoIdAluno != -1) {
-                int idTurma = obterIdTurmaPorNome(conn, aluno.getTurma());
                 try (PreparedStatement stmtMat = conn.prepareStatement(sqlMatricula)) {
                     stmtMat.setInt(1, novoIdAluno);
                     stmtMat.setInt(2, idTurma);
@@ -109,10 +198,12 @@ public class AlunoDAO {
         }
     }
 
-    /**
-     * Atualiza dados do aluno e a respetiva turma na matrícula.
-     */
     public boolean atualizar(Aluno aluno) {
+        if (rmJaExiste(aluno.getRmRa(), aluno.getIdAluno())) {
+            System.err.println("Já existe outro aluno cadastrado com o RM/RA: " + aluno.getRmRa());
+            return false;
+        }
+
         String sqlAluno = "UPDATE aluno SET nome = ?, dataNascimento = ?, telefone = ? WHERE idAluno = ?";
         String sqlMatricula = "UPDATE matricula SET idTurma = ? WHERE idAluno = ?";
 
@@ -128,10 +219,12 @@ public class AlunoDAO {
             }
 
             int idTurma = obterIdTurmaPorNome(conn, aluno.getTurma());
-            try (PreparedStatement stmtMat = conn.prepareStatement(sqlMatricula)) {
-                stmtMat.setInt(1, idTurma);
-                stmtMat.setInt(2, aluno.getIdAluno());
-                stmtMat.executeUpdate();
+            if (idTurma > 0) {
+                try (PreparedStatement stmtMat = conn.prepareStatement(sqlMatricula)) {
+                    stmtMat.setInt(1, idTurma);
+                    stmtMat.setInt(2, aluno.getIdAluno());
+                    stmtMat.executeUpdate();
+                }
             }
 
             conn.commit();
@@ -142,9 +235,6 @@ public class AlunoDAO {
         }
     }
 
-    /**
-     * Remove a matrícula e o aluno correspondente.
-     */
     public boolean excluir(int idAluno) {
         String sqlMatricula = "DELETE FROM matricula WHERE idAluno = ?";
         String sqlAluno = "DELETE FROM aluno WHERE idAluno = ?";
